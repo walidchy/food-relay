@@ -14,6 +14,10 @@ return [
     'already_cancelled' => 'Cette livraison a déjà été annulée avec une autre note.',
     'cancel_unavailable' => 'Seules les livraisons en attente d’expédition peuvent être annulées.',
     'dispatch_first' => 'Enregistrez l’expédition avant de confirmer la réception.',
+    'pickup_collected' => 'La collecte de ce don a déjà été enregistrée.',
+    'pickup_changed' => 'Ce créneau a été modifié. Actualisez le don avant de changer la planification.',
+    'pickup_past' => 'Choisissez une date de collecte à partir d’aujourd’hui.',
+    'pickup_window_passed' => 'Choisissez un créneau dont l’heure de fin est à venir.',
     'already_resolved' => 'Cet écart a déjà été réglé.',
     'no_shortage' => 'Aucun écart n’a été enregistré pour cette livraison.',
     'units' => [

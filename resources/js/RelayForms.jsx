@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, X } from 'lucide-react';
-import { actions, relayRequest, resolutions } from './relay-data';
+import { actions, pickupWindow, relayRequest, resolutions } from './relay-data';
 import { useLocale } from './RelayLocale';
 
 export function RelayDialog({ title, onClose, children }) {
@@ -176,7 +176,34 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
   );
 }
 
-export function DonationDetails({ donation, role, partners, onSaved }) {
+function PickupDetails({ donation, canSchedule, today, timezone, onSaved }) {
+  const { t, displayDate } = useLocale();
+  const { pickup, requested_pickup_date: requestedDate } = donation;
+  const timeWindow = pickupWindow(pickup);
+
+  return <div className="pickup-record">
+    <dl className="dispatch-facts">
+      <div><dt>{t(pickup.confirmed ? 'Scheduled pickup' : 'Requested date')}</dt><dd>{displayDate(pickup.date)}</dd></div>
+      {pickup.date !== requestedDate && <div><dt>{t('Requested date')}</dt><dd>{displayDate(requestedDate)}</dd></div>}
+      {timeWindow && <div><dt>{t('Pickup window')}</dt><dd>{timeWindow}</dd></div>}
+    </dl>
+    {timeWindow && <p className="delivery-note">{t('Times are in {timezone}.', { timezone })}</p>}
+    {canSchedule && <details className="dispatch-action">
+      <summary>{t(pickup.confirmed ? 'Change pickup schedule' : 'Confirm pickup schedule')}</summary>
+      <ActionForm key={pickup.version} path={'/api/donations/' + donation.id + '/pickup'} text="Save pickup schedule" onSaved={onSaved}>
+        <input name="version" type="hidden" value={pickup.version} readOnly />
+        <Field label="Pickup date"><input name="date" type="date" defaultValue={pickup.date} min={today} required /></Field>
+        <div className="form-pair">
+          <Field label="Start time"><input name="starts_at" type="time" defaultValue={pickup.starts_at ?? ''} /></Field>
+          <Field label="End time"><input name="ends_at" type="time" defaultValue={pickup.ends_at ?? ''} /></Field>
+        </div>
+        <p className="delivery-note">{t('Time window is optional. Enter both times to set one.')} {t('Times are in {timezone}.', { timezone })}</p>
+      </ActionForm>
+    </details>}
+  </div>;
+}
+
+export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const d = donation;
   const path = '/api/donations/' + d.id;
@@ -184,8 +211,10 @@ export function DonationDetails({ donation, role, partners, onSaved }) {
   const receivers = partners.filter((partner) => partner.kind === 'receiver');
   return (
     <div className="donation-detail">
-      <p className="detail-subtitle">{d.donor} <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</p>
+      <p className="detail-subtitle">{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
       {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
+      {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null}
+        today={pickupToday} timezone={pickupTimezone} onSaved={onSaved} />}
       <dl className="quantity-grid">
         {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
         {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
@@ -223,6 +252,7 @@ export function DonationDetails({ donation, role, partners, onSaved }) {
         <ol className="history">{d.events.map((event, index) => <li key={event.id}>
           {index === 0 ? <Check aria-hidden="true" size={17} /> : <Clock3 aria-hidden="true" size={17} />}
           <div><strong>{t(actions[event.action])}{event.quantity == null ? '' : ' · ' + qty(event.quantity, d.unit)}</strong>
+            {event.pickup && <p>{displayDate(event.pickup.date)}{pickupWindow(event.pickup) && ' · ' + pickupWindow(event.pickup)}</p>}
             <p>{event.name} <span aria-hidden="true">·</span> {displayDate(event.created_at, true)}</p></div>
         </li>)}</ol>
       </section>}

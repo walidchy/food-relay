@@ -14,6 +14,10 @@ return [
     'already_cancelled' => 'This delivery has already been canceled with a different note.',
     'cancel_unavailable' => 'Only deliveries awaiting dispatch can be canceled.',
     'dispatch_first' => 'Record dispatch before confirming the receipt.',
+    'pickup_collected' => 'Collection has already been recorded for this donation.',
+    'pickup_changed' => 'Someone updated this pickup. Refresh the donation before changing the schedule.',
+    'pickup_past' => 'Choose a pickup date of today or later.',
+    'pickup_window_passed' => 'Choose a time window that ends in the future.',
     'already_resolved' => 'This discrepancy has already been resolved.',
     'no_shortage' => 'This delivery has no recorded shortage.',
     'units' => [

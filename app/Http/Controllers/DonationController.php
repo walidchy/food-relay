@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Allocation;
 use App\Models\Donation;
 use App\Models\Organization;
-use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +27,7 @@ class DonationController extends Controller
             ? Organization::where('network_id', $organization->network_id)
                 ->whereIn('kind', ['donor', 'receiver'])->orderBy('name')->get(['id', 'name', 'kind'])
             : [];
+        $clock = now(config('relay.pickup_timezone'));
 
         return response()->json([
             'user' => ['name' => $request->user()->name, 'role' => $organization->kind, 'organization' => $organization->name],
@@ -34,6 +35,9 @@ class DonationController extends Controller
             'partners' => $partners,
             'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),
             'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations) : [],
+            'pickup_timezone' => config('relay.pickup_timezone'),
+            'pickup_today' => $clock->toDateString(),
+            'pickups' => $organization->kind === 'coordinator' ? $this->pickupQueue($donations, $clock) : [],
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -47,13 +51,18 @@ class DonationController extends Controller
                 ->join('users', 'users.id', '=', 'events.user_id')
                 ->where('events.donation_id', $id)->orderByDesc('events.id')
                 ->get(['events.id', 'events.action', 'events.details', 'events.created_at', 'users.name'])
-                ->map(fn ($event) => [
-                    'id' => $event->id,
-                    'action' => $event->action,
-                    'name' => $event->name,
-                    'quantity' => json_decode($event->details, true)['quantity'] ?? null,
-                    'created_at' => Carbon::parse($event->created_at)->toIso8601String(),
-                ]);
+                ->map(function ($event) {
+                    $details = json_decode($event->details, true);
+
+                    return [
+                        'id' => $event->id,
+                        'action' => $event->action,
+                        'name' => $event->name,
+                        'quantity' => $details['quantity'] ?? null,
+                        'pickup' => $event->action === 'pickup_scheduled' ? ($details['plan'] ?? null) : null,
+                        'created_at' => Carbon::parse($event->created_at)->toIso8601String(),
+                    ];
+                });
         }
 
         return response()->json($this->present($donation, $organization, true) + ['events' => $events])
@@ -104,6 +113,51 @@ class DonationController extends Controller
         }, 3);
 
         return response()->json(['id' => $donation->id], $donation->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function schedulePickup(Request $request, int $id): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'starts_at' => ['nullable', 'required_with:ends_at', 'date_format:H:i'],
+            'ends_at' => ['nullable', 'required_with:starts_at', 'date_format:H:i', 'after:starts_at'],
+            'version' => ['required', 'integer', 'between:0,2147483647'],
+        ]);
+
+        DB::transaction(function () use ($request, $organization, $id, $data) {
+            $donation = $this->lockDonation($organization, $id);
+            $previous = $donation->pickupPlan();
+            $plan = [
+                'date' => $data['date'],
+                'starts_at' => $data['starts_at'] ?? null,
+                'ends_at' => $data['ends_at'] ?? null,
+            ];
+            if ($previous['confirmed'] && array_intersect_key($previous, $plan) === $plan) {
+                return;
+            }
+            abort_if($donation->collected_quantity !== null, 409, __('relay.pickup_collected'));
+            abort_unless($previous['version'] === (int) $data['version'], 409, __('relay.pickup_changed'));
+
+            $clock = now(config('relay.pickup_timezone'));
+            $today = $clock->toDateString();
+            if ($plan['date'] < $today) {
+                throw ValidationException::withMessages(['date' => __('relay.pickup_past')]);
+            }
+            if ($plan['date'] === $today && $plan['ends_at'] !== null && $plan['ends_at'] <= $clock->format('H:i')) {
+                throw ValidationException::withMessages(['ends_at' => __('relay.pickup_window_passed')]);
+            }
+
+            $donation->update([
+                'scheduled_pickup_date' => $plan['date'],
+                'pickup_window_start' => $plan['starts_at'],
+                'pickup_window_end' => $plan['ends_at'],
+                'pickup_schedule_version' => $previous['version'] + 1,
+            ]);
+            $this->record($request, $donation, 'pickup_scheduled', ['previous' => $previous, 'plan' => $plan]);
+        }, 3);
+
+        return response()->json(['id' => $id]);
     }
 
     public function collect(Request $request, int $id): JsonResponse
@@ -289,8 +343,8 @@ class DonationController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
         ]);
         $query = Donation::visibleTo($organization)->with(['donor', 'allocations'])
-            ->when($dates['from'] ?? null, fn ($query, $date) => $query->where('pickup_date', '>=', $date))
-            ->when($dates['to'] ?? null, fn ($query, $date) => $query->where('pickup_date', '<=', $date));
+            ->when($dates['from'] ?? null, fn ($query, $date) => $query->whereRaw('coalesce(scheduled_pickup_date, pickup_date) >= ?', [$date]))
+            ->when($dates['to'] ?? null, fn ($query, $date) => $query->whereRaw('coalesce(scheduled_pickup_date, pickup_date) <= ?', [$date]));
 
         return response()->streamDownload(function () use ($query) {
             $output = fopen('php://output', 'w');
@@ -302,7 +356,7 @@ class DonationController extends Controller
                 foreach ($donations as $donation) {
                     $totals = $donation->totals();
                     fputcsv($output, [
-                        $donation->id, $this->csvText($donation->product), $this->csvText($donation->donor->name), $donation->pickup_date,
+                        $donation->id, $this->csvText($donation->product), $this->csvText($donation->donor->name), $donation->pickupPlan()['date'],
                         $donation->unit, $donation->offered_quantity, $donation->collected_quantity,
                         $totals['assigned'], $totals['received'], $totals['pending'], $totals['shortage'], $totals['status'],
                         $totals['awaiting_dispatch'],
@@ -330,7 +384,9 @@ class DonationController extends Controller
     {
         $receiver = $organization->kind === 'receiver';
         $totals = $donation->totals($receiver ? $organization->id : null);
-        $result = $donation->only(['id', 'product', 'unit', 'pickup_date', 'offered_quantity', 'collected_quantity']);
+        $pickup = $donation->pickupPlan();
+        $result = $donation->only(['id', 'product', 'unit', 'offered_quantity', 'collected_quantity']);
+        $result['pickup_date'] = $pickup['date'];
         $result['donor'] = $donation->donor->name;
 
         if ($receiver) {
@@ -340,6 +396,8 @@ class DonationController extends Controller
             $allocations = $donation->allocations;
             if ($detail) {
                 $result['pickup_address'] = $donation->pickup_address;
+                $result['requested_pickup_date'] = $donation->pickup_date;
+                $result['pickup'] = $pickup;
             }
         }
 
@@ -352,6 +410,28 @@ class DonationController extends Controller
         }
 
         return $result + $totals;
+    }
+
+    private function pickupQueue(Collection $donations, Carbon $clock): array
+    {
+        $today = $clock->toDateString();
+        $time = $clock->format('H:i');
+
+        return $donations->whereNull('collected_quantity')->map(function (Donation $donation) use ($today, $time) {
+            $pickup = $donation->pickupPlan();
+            $phase = match (true) {
+                $pickup['date'] < $today => 'overdue',
+                $pickup['date'] > $today => 'upcoming',
+                $pickup['ends_at'] !== null && $time >= $pickup['ends_at'] => 'overdue',
+                default => 'today',
+            };
+
+            return $donation->only(['id', 'product', 'unit', 'offered_quantity', 'pickup_address']) + [
+                'donor' => $donation->donor->name,
+                'pickup' => $pickup,
+                'phase' => $phase,
+            ];
+        })->sortBy(fn ($item) => $item['pickup']['date'].' '.($item['pickup']['starts_at'] ?? '23:59'))->values()->all();
     }
 
     private function dispatchQueue(Collection $donations): array

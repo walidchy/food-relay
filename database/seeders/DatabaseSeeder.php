@@ -45,7 +45,8 @@ class DatabaseSeeder extends Seeder
                 'request_id' => Str::uuid()->toString(),
                 'network_id' => $network, 'donor_id' => $org->id,
                 'product' => $product, 'unit' => $unit, 'offered_quantity' => $quantity,
-                'pickup_date' => today()->addDays($days)->toDateString(), 'pickup_address' => 'Demo pickup point, Casablanca',
+                'pickup_date' => today(config('relay.pickup_timezone'))->addDays($days)->toDateString(),
+                'pickup_address' => 'Demo pickup point, Casablanca',
                 'collected_quantity' => $collected, 'collected_at' => $collected ? now()->subHour() : null,
             ]);
 

@@ -12,6 +12,7 @@ class Donation extends Model
     protected $fillable = [
         'network_id', 'donor_id', 'request_id', 'product', 'unit', 'offered_quantity', 'collected_quantity',
         'pickup_address', 'pickup_date', 'collected_at',
+        'scheduled_pickup_date', 'pickup_window_start', 'pickup_window_end', 'pickup_schedule_version',
     ];
 
     protected function casts(): array
@@ -21,6 +22,7 @@ class Donation extends Model
             'offered_quantity' => 'integer',
             'collected_quantity' => 'integer',
             'collected_at' => 'datetime',
+            'pickup_schedule_version' => 'integer',
         ];
     }
 
@@ -32,6 +34,17 @@ class Donation extends Model
     public function allocations(): HasMany
     {
         return $this->hasMany(Allocation::class);
+    }
+
+    public function pickupPlan(): array
+    {
+        return [
+            'date' => $this->scheduled_pickup_date ?? $this->pickup_date,
+            'starts_at' => $this->pickup_window_start === null ? null : substr($this->pickup_window_start, 0, 5),
+            'ends_at' => $this->pickup_window_end === null ? null : substr($this->pickup_window_end, 0, 5),
+            'version' => $this->pickup_schedule_version,
+            'confirmed' => $this->scheduled_pickup_date !== null,
+        ];
     }
 
     public function scopeVisibleTo(Builder $query, Organization $organization): Builder

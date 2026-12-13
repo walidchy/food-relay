@@ -7,6 +7,7 @@ import {
 import { demo, donationReference, relayRequest, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
+import PickupBoard from './PickupBoard';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
 import '../css/relay.css';
 
@@ -82,7 +83,9 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
   const pages = [
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
-    ...(user.role === 'coordinator' ? [['dispatch', 'Dispatch', Truck], ['reports', 'Export', ArrowDownToLine]] : []),
+    ...(user.role === 'coordinator' ? [
+      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['reports', 'Export', ArrowDownToLine],
+    ] : []),
   ];
   return (
     <aside className="sidebar">
@@ -108,7 +111,7 @@ function Status({ type }) {
   return <span className={'status status-' + type}>{t(statuses[type])}</span>;
 }
 
-function Overview({ donations, filter, dispatchCount, onDispatch }) {
+function Overview({ donations, filter, dispatchCount, onDispatch, onPickups }) {
   const { number: formatNumber, t } = useLocale();
   const stats = [
     { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
@@ -119,9 +122,10 @@ function Overview({ donations, filter, dispatchCount, onDispatch }) {
   if (dispatchCount != null) {
     stats.splice(2, 0, { label: 'Deliveries to dispatch', number: dispatchCount, icon: Truck, key: 'dispatch', tone: 'mint' });
   }
+  const actions = { dispatch: onDispatch, announced: onPickups };
   return <section aria-label={t('Donation totals')} className="metrics">
     {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric"
-      onClick={key === 'dispatch' ? onDispatch : () => filter(key)}>
+      onClick={actions[key] ?? (() => filter(key))}>
       <span className={'metric-icon ' + tone}><Icon size={20} aria-hidden="true" /></span>
       <ArrowUpRight size={15} className="metric-arrow" aria-hidden="true" />
       <strong>{formatNumber(number)}</strong>
@@ -252,7 +256,7 @@ function CopyDonationLink({ id }) {
 
 function Workspace({ data, refresh, onLogout }) {
   const { t } = useLocale();
-  const { user, network, partners, donations, dispatches } = data;
+  const { user, network, partners, donations, dispatches, pickups, pickup_today: pickupToday, pickup_timezone: pickupTimezone } = data;
   const [view, setView] = useState('overview');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -266,6 +270,7 @@ function Workspace({ data, refresh, onLogout }) {
   const pageHeading = {
     overview: ['Donation overview', 'Follow collections and deliveries across your workspace.'],
     donations: ['Donations', 'Find donations and open their delivery records.'],
+    pickups: ['Pickup planner', 'Check upcoming pickups and confirm dates or time windows with donors.'],
     dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
     reports: ['Export', 'Save your workspace records as a CSV file.'],
   }[view];
@@ -359,13 +364,15 @@ function Workspace({ data, refresh, onLogout }) {
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'reports' ? <ExportPanel /> : view === 'dispatch' ? (
+          {view === 'reports' ? <ExportPanel /> : view === 'pickups' ? (
+            <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
+          ) : view === 'dispatch' ? (
             <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
           ) : <>
             {view === 'overview' && <Overview donations={donations}
               filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }}
               dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
-              onDispatch={() => navigate('dispatch')} />}
+              onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}
@@ -383,7 +390,8 @@ function Workspace({ data, refresh, onLogout }) {
           </div>}
           {detail ? <>
             <CopyDonationLink key={detail.id} id={detail.id} />
-            <DonationDetails donation={detail} role={user.role} partners={partners} onSaved={reload} />
+            <DonationDetails donation={detail} role={user.role} partners={partners}
+              pickupToday={pickupToday} pickupTimezone={pickupTimezone} onSaved={reload} />
           </> : !detailError && <p role="status">{t('Loading donation…')}</p>}
         </div>
       </RelayDialog>}

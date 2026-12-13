@@ -14,6 +14,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/donations/export', [DonationController::class, 'export']);
         Route::post('/donations', [DonationController::class, 'store']);
         Route::get('/donations/{id}', [DonationController::class, 'show'])->whereNumber('id');
+        Route::post('/donations/{id}/pickup', [DonationController::class, 'schedulePickup'])->whereNumber('id');
         Route::post('/donations/{id}/collect', [DonationController::class, 'collect'])->whereNumber('id');
         Route::post('/donations/{id}/allocations', [DonationController::class, 'allocate'])->whereNumber('id');
         Route::post('/donations/{id}/allocations/{allocationId}/dispatch', [DonationController::class, 'dispatch'])

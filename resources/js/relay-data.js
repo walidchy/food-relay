@@ -12,6 +12,7 @@ export const statuses = {
 
 export const actions = {
   announced: 'Donation announced',
+  pickup_scheduled: 'Pickup schedule confirmed',
   collected: 'Collection confirmed',
   allocated: 'Delivery allocated',
   dispatched: 'Departure confirmed',
@@ -55,6 +56,7 @@ export async function relayRequest(path, { body, signal } = {}) {
 }
 
 export const donationReference = (id) => 'FR-' + String(id).padStart(4, '0');
+export const pickupWindow = (plan) => plan?.starts_at && plan.ends_at ? plan.starts_at + '–' + plan.ends_at : '';
 
 export function searchText(value) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();

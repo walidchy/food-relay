@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -94,6 +95,54 @@ class DonationWorkflowTest extends TestCase
         $this->postJson($path."/allocations/{$allocationTwo}/resolve", $resolution)->assertOk();
         $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('shortage', 0)
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
+    }
+
+    public function test_pickup_planner_tracks_rescheduling_permissions_and_the_local_clock(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-13 12:00', 'Africa/Casablanca'));
+        $offered = $this->announcement(['product' => 'Planned pickup']);
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $offered)->assertCreated()->json('id');
+        $late = $this->postJson('/api/donations', $this->announcement(['pickup_date' => '2026-12-12']))->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $plan = ['date' => '2026-12-13', 'starts_at' => '13:00', 'ends_at' => '14:00', 'version' => 0];
+
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'pickups');
+        $this->postJson($path.'/pickup', $plan)->assertForbidden();
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('pickup_timezone', 'Africa/Casablanca')->assertJsonPath('pickup_today', '2026-12-13')
+            ->assertJsonPath('pickups.0.id', $late)->assertJsonPath('pickups.0.phase', 'overdue')
+            ->assertJsonPath('pickups.1.id', $id)->assertJsonPath('pickups.1.phase', 'today');
+
+        $this->postJson($path.'/pickup', array_replace($plan, ['ends_at' => null]))
+            ->assertUnprocessable()->assertJsonValidationErrors('ends_at');
+        $this->postJson($path.'/pickup', array_replace($plan, ['ends_at' => '12:45']))
+            ->assertUnprocessable()->assertJsonValidationErrors('ends_at');
+        $this->postJson($path.'/pickup', array_replace($plan, ['starts_at' => '10:00', 'ends_at' => '11:00']))
+            ->assertUnprocessable()->assertJsonValidationErrors('ends_at');
+        $this->postJson($path.'/pickup', array_replace($plan, ['date' => '2026-12-12']))
+            ->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->postJson($path.'/pickup', $plan)->assertOk();
+        $this->postJson($path.'/pickup', $plan)->assertOk();
+
+        $this->travelTo(Carbon::parse('2026-12-13 14:01', 'Africa/Casablanca'));
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('pickups.1.phase', 'overdue');
+        $moved = array_replace($plan, ['date' => '2026-12-14', 'starts_at' => null, 'ends_at' => null]);
+        $this->postJson($path.'/pickup', $moved)->assertConflict();
+        $this->postJson($path.'/pickup', array_replace($moved, ['version' => 1]))->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonPath('pickup.version', 2)
+            ->assertJsonPath('requested_pickup_date', '2026-12-13')
+            ->assertJsonPath('pickup.date', '2026-12-14')->assertJsonPath('pickup.confirmed', true)
+            ->assertJsonPath('events.0.pickup.date', '2026-12-14')->assertJsonCount(3, 'events');
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('pickups.1.phase', 'upcoming');
+        $this->assertStringContainsString('Planned pickup', $this->get('/api/donations/export?from=2026-12-14')->streamedContent());
+        $this->assertStringNotContainsString('Planned pickup', $this->get('/api/donations/export?to=2026-12-13')->streamedContent());
+
+        $this->actingAs($this->donor)->getJson($path)->assertOk()->assertJsonPath('pickup_date', '2026-12-14');
+        $this->postJson('/api/donations', $offered)->assertOk()->assertJsonPath('id', $id);
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 38])->assertOk();
+        $this->postJson($path.'/pickup', array_replace($moved, ['date' => '2026-12-15', 'version' => 2]))->assertConflict();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(1, 'pickups');
+        $this->travelBack();
     }
 
     public function test_cancelling_an_unshipped_delivery_releases_the_quantity_and_keeps_audit_history(): void

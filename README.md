@@ -6,11 +6,13 @@ Food Relay is an open-source donation tracker for food rescue organizations. It 
 
 | Role | Access |
 | --- | --- |
-| Coordinator | Announce donations, confirm pickups, divide quantities between sites, confirm departures, record receipts, resolve discrepancies, review activity and download a CSV. |
+| Coordinator | Announce donations, schedule and confirm pickups, divide quantities between sites, confirm departures, record receipts, resolve discrepancies, review activity and download a CSV. |
 | Donor | Announce donations for their organization and follow its progress. |
 | Receiving site | See its assigned deliveries and record what arrived. |
 
 Each donation represents one product and one unit. The coordinator can allocate one donation to several sites. A donation closes once all collected units are allocated, every site has submitted a receipt, and any shortage has a recorded outcome.
+
+Open **Pickups** to review today’s, upcoming and overdue collections. In a donation record, the coordinator can confirm the requested date or set a new date and optional time window. The donor sees the confirmed schedule. The workspace uses `Africa/Casablanca` by default. Set `FOOD_RELAY_PICKUP_TIMEZONE` to change it for your installation.
 
 Open **Dispatch** to see deliveries awaiting departure or receipt. Confirm the departure with an optional handoff note for the receiving site. If an allocation goes to the wrong site, cancel it before departure and allocate that quantity again. The donation history records both actions.
 
@@ -19,6 +21,8 @@ Choose English or French on the sign-in page or in the workspace. Search by prod
 ## Try the demo
 
 The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. Open the donation as the coordinator, choose **Resolve discrepancy**, select **Returned** and save a note. The record closes with 38 crates received and both returned crates accounted for in the history.
+
+For a pickup exercise, open **Apples** from **Pickups**, choose a date and a time window, then sign in as `donor@example.test` to see the confirmed schedule.
 
 For a dispatch exercise, open **Carrots** as the coordinator. If the existing workspace has no Carrots delivery, allocate 10 kg to Centre Al Amal. Then confirm its departure in **Dispatch** and sign in as `receiver-two@example.test` to record the receipt.
 

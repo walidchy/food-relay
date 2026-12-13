@@ -33,6 +33,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       FOOD_RELAY_DEMO: ${FOOD_RELAY_DEMO:-false}
       FOOD_RELAY_DEMO_PASSWORD: ${FOOD_RELAY_DEMO_PASSWORD:-}
+      FOOD_RELAY_PICKUP_TIMEZONE: ${FOOD_RELAY_PICKUP_TIMEZONE:-Africa/Casablanca}
       LOG_CHANNEL: stderr
 volumes:
   relay-data:

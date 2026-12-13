@@ -2,6 +2,7 @@
 
 return [
     'after_or_equal' => 'Le champ :attribute doit être égal ou postérieur à :date.',
+    'after' => 'Le champ :attribute doit être postérieur au champ :date.',
     'between' => [
         'numeric' => 'Le champ :attribute doit être compris entre :min et :max.',
     ],
@@ -14,11 +15,14 @@ return [
         'string' => 'Le champ :attribute est limité à :max caractères.',
     ],
     'required' => 'Le champ :attribute est obligatoire.',
+    'required_with' => 'Le champ :attribute est obligatoire lorsque le champ :values est renseigné.',
     'string' => 'Le champ :attribute doit contenir du texte.',
     'uuid' => 'Le champ :attribute doit contenir un identifiant unique valide.',
     'attributes' => [
         'donor_id' => 'donneur',
+        'date' => 'date de collecte',
         'email' => 'adresse e-mail',
+        'ends_at' => 'heure de fin',
         'from' => 'date de début',
         'note' => 'note',
         'offered_quantity' => 'quantité proposée',
@@ -30,7 +34,9 @@ return [
         'receiver_id' => 'site bénéficiaire',
         'request_id' => 'identifiant de la demande',
         'resolution' => 'issue',
+        'starts_at' => 'heure de début',
         'to' => 'date de fin',
         'unit' => 'unité',
+        'version' => 'version du créneau',
     ],
 ];

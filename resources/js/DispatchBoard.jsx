@@ -1,45 +1,22 @@
 import React, { useState } from 'react';
-import { ArrowRight, RefreshCw, Truck } from 'lucide-react';
+import { ArrowRight, Truck } from 'lucide-react';
+import QueueControls from './QueueControls';
 import { DispatchControl } from './RelayForms';
 import { useLocale } from './RelayLocale';
 import { donationReference } from './relay-data';
 
 export default function DispatchBoard({ deliveries, onOpen, onDispatched, onRefresh }) {
-  const { displayDate, number, qty, t } = useLocale();
+  const { displayDate, qty, t } = useLocale();
   const [view, setView] = useState('ready');
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
   const waiting = deliveries.filter((delivery) => delivery.awaiting_dispatch);
   const enRoute = deliveries.filter((delivery) => !delivery.awaiting_dispatch);
   const ready = view === 'ready';
   const visible = ready ? waiting : enRoute;
-  const refresh = async () => {
-    setRefreshing(true);
-    setError('');
-    try {
-      await onRefresh();
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   return <section className="donations-panel dispatch-board" aria-label={t('Dispatch queue')}>
-    <div className="dispatch-controls">
-      <div className="dispatch-tabs" role="group" aria-label={t('Delivery stages')}>
-        <button type="button" className="button secondary" aria-pressed={ready} onClick={() => setView('ready')}>
-          {t('To dispatch')} <span>{number(waiting.length)}</span>
-        </button>
-        <button type="button" className="button secondary" aria-pressed={!ready} onClick={() => setView('in_transit')}>
-          {t('Awaiting receipt')} <span>{number(enRoute.length)}</span>
-        </button>
-      </div>
-      <button type="button" className="button secondary" onClick={refresh} disabled={refreshing}>
-        <RefreshCw size={16} aria-hidden="true" />{t(refreshing ? 'Refreshing…' : 'Refresh queue')}
-      </button>
-    </div>
-    {error && <p className="error-note" role="alert">{t(error)}</p>}
+    <QueueControls label="Delivery stages" options={[
+      { id: 'ready', name: 'To dispatch', count: waiting.length },
+      { id: 'in_transit', name: 'Awaiting receipt', count: enRoute.length },
+    ]} value={view} onChange={setView} onRefresh={onRefresh} />
     {visible.length === 0 ? <div className="empty-state" role="status">
       <Truck size={24} aria-hidden="true" />
       <p>{t(ready ? 'No deliveries are ready to dispatch.' : 'No deliveries are awaiting receipt.')}</p>
