@@ -22,6 +22,8 @@ A donor or coordinator can cancel a donation before collection and record a reas
 
 Open **Reports** to review an inclusive pickup date range. The dashboard uses the confirmed pickup date when available and shows the current collection, delivery and discrepancy totals for those donations. Quantities stay separate by unit and are grouped by receiving site and by week or month. Canceled donations are counted separately. The CSV uses the same pickup date range.
 
+Open **Notifications** from the workspace header to see activity relevant to your role. Open a notification to mark it as read and go to the donation. Read status is personal, and **Mark all as read** covers updates up to the last fetched notification. The unread badge refreshes while the page is visible.
+
 Choose English or French on the sign-in page or in the workspace. Search by product, donor or reference (for example, `FR-0004`). Use **Copy donation link** in a donation record to share it with a teammate who has access.
 
 ## Try the demo

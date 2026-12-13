@@ -16,6 +16,7 @@ return [
         'string' => 'Le champ :attribute est limité à :max caractères.',
     ],
     'min' => [
+        'numeric' => 'Le champ :attribute doit être supérieur ou égal à :min.',
         'string' => 'Le champ :attribute doit contenir au moins :min caractères.',
     ],
     'boolean' => 'Le champ :attribute doit être vrai ou faux.',
@@ -35,7 +36,10 @@ return [
         'organization_id' => 'organisation',
         'kind' => 'rôle',
         'enabled' => 'accès du compte',
+        'before' => 'curseur',
         'token' => 'lien d’invitation',
+        'through' => 'dernière notification affichée',
+        'unread' => 'filtre des notifications non lues',
         'offered_quantity' => 'quantité proposée',
         'password' => 'mot de passe',
         'pickup_address' => 'adresse de collecte',

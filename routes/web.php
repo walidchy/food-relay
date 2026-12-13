@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\TeamController;
@@ -17,6 +18,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [SessionController::class, 'destroy']);
     Route::prefix('api')->middleware(RequireCurrentAccess::class)->group(function () {
         Route::get('/workspace', [DonationController::class, 'workspace']);
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/unread', [NotificationController::class, 'unread']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id');
         Route::get('/team', [TeamController::class, 'index']);
         Route::post('/team/organizations', [TeamController::class, 'createPartner']);
         Route::post('/team/invitations', [TeamController::class, 'invite']);

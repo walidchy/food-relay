@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Boxes, CalendarDays, CircleAlert, CircleCheck,
+  ArrowRight, ArrowUpRight, BarChart3, Bell, Boxes, CalendarDays, CircleAlert, CircleCheck,
   ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
@@ -9,6 +9,8 @@ import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
+import NotificationPanel from './NotificationPanel';
+import useNotificationCount from './useNotificationCount';
 import TeamBoard from './TeamBoard';
 import InviteEntry from './InviteEntry';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
@@ -240,7 +242,7 @@ function CopyDonationLink({ id }) {
 }
 
 function Workspace({ data, refresh, onLogout }) {
-  const { t } = useLocale();
+  const { t, number } = useLocale();
   const { user, network, partners, donations, dispatches, pickups, pickup_today: pickupToday, pickup_timezone: pickupTimezone } = data;
   const [view, setView] = useState('overview');
   const [status, setStatus] = useState('');
@@ -251,6 +253,7 @@ function Workspace({ data, refresh, onLogout }) {
   const [newDonation, setNewDonation] = useState(false);
   const [message, setMessage] = useState('');
   const [detailRevision, reviseDetail] = useState(0);
+  const { count: unread, apply: applyUnread } = useNotificationCount();
   const coordinator = user.role === 'coordinator';
   const pageHeading = {
     overview: ['Donation overview', 'Follow collections and deliveries across your workspace.'],
@@ -259,6 +262,7 @@ function Workspace({ data, refresh, onLogout }) {
     dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
     team: ['Team', 'Manage organizations, invitations and workspace access.'],
     reports: ['Reports', 'Review quantities, deliveries and open discrepancies for a selected period.'],
+    inbox: ['Notifications', 'Pickup, dispatch and receipt updates for your workspace.'],
   }[view];
 
   useEffect(() => {
@@ -337,6 +341,15 @@ function Workspace({ data, refresh, onLogout }) {
           <span>{user.organization}</span>
           <div className="content-tools">
             {demo && <span className="demo-indicator">{t('Fictional demo data')}</span>}
+            <button type="button" className="button secondary notification-trigger"
+              aria-label={t('Notifications')} aria-current={view === 'inbox' ? 'page' : undefined}
+              aria-describedby={unread > 0 ? 'workspace-unread' : undefined} onClick={() => navigate('inbox')}>
+              <Bell size={17} aria-hidden="true" /><span>{t('Notifications')}</span>
+              {unread > 0 && <>
+                <span className="notification-badge" aria-hidden="true">{unread > 99 ? '99+' : number(unread)}</span>
+                <span id="workspace-unread" className="sr-only">{t('{count} unread', { count: number(unread) })}</span>
+              </>}
+            </button>
             <LanguagePicker />
           </div>
         </div>
@@ -350,7 +363,8 @@ function Workspace({ data, refresh, onLogout }) {
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'reports' ? <ReportPanel /> : view === 'team' ? (
+          {view === 'inbox' ? <NotificationPanel unreadCount={unread} onCount={applyUnread} onOpen={open} />
+          : view === 'reports' ? <ReportPanel /> : view === 'team' ? (
             <TeamBoard onPartnersChanged={refresh} />
           ) : view === 'pickups' ? (
             <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
