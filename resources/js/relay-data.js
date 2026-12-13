@@ -4,6 +4,7 @@ export const demo = document.querySelector('#app').dataset.demo === 'true';
 export const statuses = {
   announced: 'Announced',
   ready: 'Ready to allocate',
+  ready_dispatch: 'Awaiting dispatch',
   in_transit: 'Awaiting receipt',
   shortage: 'Discrepancy',
   closed: 'Closed',
@@ -13,6 +14,8 @@ export const actions = {
   announced: 'Donation announced',
   collected: 'Collection confirmed',
   allocated: 'Delivery allocated',
+  dispatched: 'Departure confirmed',
+  cancelled: 'Delivery canceled',
   received: 'Receipt recorded',
   resolved: 'Discrepancy resolved',
 };

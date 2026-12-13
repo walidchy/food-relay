@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -10,6 +11,7 @@ class Allocation extends Model
     protected $fillable = [
         'receiver_id', 'request_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
         'resolution', 'resolution_note', 'resolved_at',
+        'dispatch_required', 'dispatched_at', 'dispatch_note', 'cancelled_at', 'cancellation_note',
     ];
 
     protected function casts(): array
@@ -20,11 +22,25 @@ class Allocation extends Model
             'received_quantity' => 'integer',
             'received_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'dispatch_required' => 'boolean',
+            'dispatched_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'receiver_id');
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('cancelled_at');
+    }
+
+    public function awaitingDispatch(): bool
+    {
+        return $this->dispatch_required && $this->dispatched_at === null
+            && $this->cancelled_at === null && $this->received_quantity === null;
     }
 }

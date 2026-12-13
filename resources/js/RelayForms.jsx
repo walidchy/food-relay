@@ -98,28 +98,60 @@ export function NewDonation({ partners, coordinator, onSaved }) {
   );
 }
 
+export function DispatchControl({ path, onSaved }) {
+  const { t } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t('Confirm departure')}</summary>
+    <ActionForm path={path + '/dispatch'} text="Confirm departure" onSaved={onSaved}>
+      <Field label="Handoff note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
+    </ActionForm>
+  </details>;
+}
+
 function Delivery({ donation, allocation, coordinator, onSaved }) {
-  const { t, qty } = useLocale();
+  const { t, qty, displayDate } = useLocale();
   const { id, receiver, quantity, received_quantity: received, resolution } = allocation;
   const path = '/api/donations/' + donation.id + '/allocations/' + id;
   const missing = received == null ? 0 : quantity - received;
+  const cancelled = allocation.cancelled_at != null;
+  const awaitingDispatch = allocation.awaiting_dispatch;
+  const status = cancelled ? 'cancelled' : missing && !resolution ? 'shortage'
+    : awaitingDispatch ? 'ready_dispatch' : received == null ? 'in_transit' : 'closed';
+  const statusLabels = {
+    cancelled: 'Canceled', ready_dispatch: 'Awaiting dispatch', in_transit: 'Awaiting receipt',
+    closed: resolution ? resolutions[resolution] : 'Received',
+  };
   return (
     <li className="delivery">
       <div className="delivery-header">
         <div><h4>{receiver}</h4><p>{t('{quantity} allocated', { quantity: qty(quantity, donation.unit) })}</p></div>
-        <span className={'status ' + (missing && !resolution ? 'status-shortage' : received == null ? 'status-in_transit' : 'status-closed')}>
-          {missing && !resolution
+        <span className={'status status-' + status}>
+          {status === 'shortage'
             ? t('{quantity} missing', { quantity: qty(missing, donation.unit) })
-            : t(received == null ? 'Awaiting receipt' : resolution ? resolutions[resolution] : 'Received')}
+            : t(statusLabels[status])}
         </span>
       </div>
+      {allocation.dispatched_at && <p className="delivery-note">
+        {t('Dispatched {date}', { date: displayDate(allocation.dispatched_at, true) })} {allocation.dispatch_note}
+      </p>}
+      {cancelled && <p className="delivery-note">{allocation.cancellation_note}</p>}
+      {coordinator && awaitingDispatch && <>
+        <DispatchControl path={path} onSaved={onSaved} />
+        <details>
+          <summary>{t('Cancel delivery')}</summary>
+          <p className="delivery-note">{t('Canceling releases this quantity for another delivery.')}</p>
+          <ActionForm path={path + '/cancel'} text="Cancel delivery" onSaved={onSaved}>
+            <Field label="Cancellation reason"><textarea name="note" rows={2} maxLength={500} required /></Field>
+          </ActionForm>
+        </details>
+      </>}
       {received != null && <p className="delivery-note">
         {t('{quantity} received.', { quantity: qty(received, donation.unit) })} {allocation.receipt_note}
       </p>}
       {allocation.resolution_note && <p className="delivery-note">
         <strong>{t('{quantity} accounted for.', { quantity: qty(missing, donation.unit) })}</strong> {allocation.resolution_note}
       </p>}
-      {received == null && (
+      {received == null && !awaitingDispatch && !cancelled && (
         <details>
           <summary>{t('Record receipt')}</summary>
           <ActionForm path={path + '/receive'} text="Confirm receipt" onSaved={onSaved}>

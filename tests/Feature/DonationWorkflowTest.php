@@ -50,14 +50,37 @@ class DonationWorkflowTest extends TestCase
         $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 16))
             ->assertUnprocessable()->assertJsonValidationErrors('quantity');
         $allocationTwo = $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 15))->assertCreated()->json('id');
+        $firstPath = $path."/allocations/{$allocationOne}";
+        $secondPath = $path."/allocations/{$allocationTwo}";
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'ready_dispatch')
+            ->assertJsonPath('awaiting_dispatch', 2)->assertJsonPath('pending', 0);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(2, 'dispatches')
+            ->assertJsonPath('dispatches.0.awaiting_dispatch', true);
 
         $this->actingAs($this->firstSite)->getJson($path)->assertOk()
-            ->assertJsonCount(1, 'allocations')->assertJsonMissingPath('collected_quantity')->assertJsonMissingPath('pickup_address');
-        $this->postJson($path."/allocations/{$allocationTwo}/receive", ['quantity' => 15])->assertNotFound();
-        $this->postJson($path."/allocations/{$allocationOne}/receive", ['quantity' => 26])
+            ->assertJsonCount(1, 'allocations')->assertJsonMissingPath('collected_quantity')->assertJsonMissingPath('pickup_address')
+            ->assertJsonPath('allocations.0.awaiting_dispatch', true);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches');
+        $this->postJson($firstPath.'/receive', ['quantity' => 25])->assertConflict();
+        $this->postJson($firstPath.'/dispatch')->assertForbidden();
+        $this->postJson($firstPath.'/cancel', ['note' => 'Attempt to cancel'])->assertForbidden();
+        $this->postJson($secondPath.'/receive', ['quantity' => 15])->assertNotFound();
+
+        $handoff = ['note' => 'Use the side entrance.'];
+        $this->actingAs($this->coordinator)->postJson($firstPath.'/dispatch', $handoff)->assertOk();
+        $this->postJson($firstPath.'/dispatch', $handoff)->assertOk();
+        $this->postJson($firstPath.'/dispatch', ['note' => 'Different instructions.'])->assertConflict();
+        $this->postJson($firstPath.'/cancel', ['note' => 'Already left.'])->assertConflict();
+        $this->postJson($secondPath.'/dispatch')->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'in_transit')
+            ->assertJsonPath('awaiting_dispatch', 0)->assertJsonPath('pending', 2);
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()
+            ->assertJsonPath('allocations.0.dispatch_note', $handoff['note'])
+            ->assertJsonPath('allocations.0.awaiting_dispatch', false);
+        $this->postJson($firstPath.'/receive', ['quantity' => 26])
             ->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->postJson($path."/allocations/{$allocationOne}/receive", ['quantity' => 25])->assertOk();
-        $this->postJson($path."/allocations/{$allocationOne}/receive", ['quantity' => 25])->assertOk();
+        $this->postJson($firstPath.'/receive', ['quantity' => 25])->assertOk();
+        $this->postJson($firstPath.'/receive', ['quantity' => 25])->assertOk();
 
         $this->actingAs($this->secondSite)->postJson($path."/allocations/{$allocationTwo}/receive", [
             'quantity' => 13, 'note' => 'Two crates missing.',
@@ -70,7 +93,51 @@ class DonationWorkflowTest extends TestCase
         $this->postJson($path."/allocations/{$allocationTwo}/resolve", $resolution)->assertOk();
         $this->postJson($path."/allocations/{$allocationTwo}/resolve", $resolution)->assertOk();
         $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('shortage', 0)
-            ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(7, 'events');
+            ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
+    }
+
+    public function test_cancelling_an_unshipped_delivery_releases_the_quantity_and_keeps_audit_history(): void
+    {
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $original = $this->allocation($this->firstSite, 40);
+        $allocationId = $this->postJson($path.'/allocations', $original)->assertCreated()->json('id');
+        $allocationPath = $path."/allocations/{$allocationId}";
+
+        $outsideId = DB::table('networks')->insertGetId(['name' => 'External dispatch team']);
+        $outside = $this->member($outsideId, 'External coordinator', 'coordinator');
+        $this->actingAs($outside)->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches');
+        $this->postJson($allocationPath.'/dispatch')->assertNotFound();
+        $this->postJson($allocationPath.'/cancel', ['note' => 'Wrong receiving site.'])->assertNotFound();
+
+        $reason = ['note' => 'Wrong receiving site.'];
+        $this->actingAs($this->coordinator)->postJson($allocationPath.'/cancel', $reason)->assertOk();
+        $this->postJson($allocationPath.'/cancel', $reason)->assertOk();
+        $this->postJson($allocationPath.'/cancel', ['note' => 'Different reason.'])->assertConflict();
+        $this->postJson($allocationPath.'/dispatch')->assertConflict();
+        $this->postJson($allocationPath.'/receive', ['quantity' => 40])->assertNotFound();
+        $this->postJson($path.'/allocations', $original)->assertOk()->assertJsonPath('id', $allocationId);
+        $this->getJson($path)->assertOk()->assertJsonPath('assigned', 0)->assertJsonPath('unassigned', 40)
+            ->assertJsonPath('allocations.0.cancellation_note', $reason['note'])
+            ->assertJsonPath('events.0.action', 'cancelled')->assertJsonCount(4, 'events');
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches');
+        $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 40))->assertCreated();
+        $this->actingAs($this->firstSite)->getJson($path)->assertNotFound();
+        $this->actingAs($this->secondSite)->getJson($path)->assertOk()->assertJsonCount(1, 'allocations');
+    }
+
+    public function test_a_legacy_allocation_can_still_receive_without_a_departure_timestamp(): void
+    {
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $allocation = DB::table('allocations')->insertGetId($this->allocation($this->firstSite, 40) + ['donation_id' => $id]);
+
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()
+            ->assertJsonPath('allocations.0.dispatched_at', null)->assertJsonPath('pending', 1);
+        $this->postJson($path."/allocations/{$allocation}/receive", ['quantity' => 40])->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed');
     }
 
     public function test_workspace_members_can_only_see_and_modify_their_own_records(): void

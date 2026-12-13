@@ -52,11 +52,19 @@ class DatabaseSeeder extends Seeder
             $closed = $createDonation($secondDonor, 'Bagged bread', 'boxes', 12, -3, 12);
             $closed->allocations()->create([
                 'request_id' => Str::uuid()->toString(), 'receiver_id' => $firstSite->id,
-                'quantity' => 12, 'received_quantity' => 12, 'received_at' => now()->subDays(3),
+                'quantity' => 12, 'dispatch_required' => true, 'dispatched_at' => now()->subDays(3)->subHour(),
+                'received_quantity' => 12, 'received_at' => now()->subDays(3),
             ]);
             $ready = $createDonation($donor, 'Carrots', 'kg', 30, 0, 28);
+            $ready->allocations()->create([
+                'request_id' => Str::uuid()->toString(), 'receiver_id' => $secondSite->id,
+                'quantity' => 10, 'dispatch_required' => true,
+            ]);
             $transit = $createDonation($secondDonor, 'Baguettes', 'boxes', 14, 0, 14);
-            $transit->allocations()->create(['request_id' => Str::uuid()->toString(), 'receiver_id' => $firstSite->id, 'quantity' => 14]);
+            $transit->allocations()->create([
+                'request_id' => Str::uuid()->toString(), 'receiver_id' => $firstSite->id,
+                'quantity' => 14, 'dispatch_required' => true, 'dispatched_at' => now()->subMinutes(20),
+            ]);
             $example = $createDonation($donor, 'Seasonal vegetables', 'crates', 40, 0, 40);
             $planned = $createDonation($donor, 'Apples', 'crates', 16, 1);
 
@@ -67,6 +75,9 @@ class DatabaseSeeder extends Seeder
                 }
                 foreach ($donation->allocations as $allocation) {
                     $this->event($donation, $owner, 'allocated', $allocation->quantity, $allocation->id);
+                    if ($allocation->dispatched_at !== null) {
+                        $this->event($donation, $owner, 'dispatched', $allocation->quantity, $allocation->id);
+                    }
                     if ($allocation->received_quantity !== null) {
                         $this->event($donation, $receiverOne, 'received', $allocation->received_quantity, $allocation->id);
                     }
@@ -76,8 +87,10 @@ class DatabaseSeeder extends Seeder
             foreach ([[$firstSite, $receiverOne, 25, 25], [$secondSite, $receiverTwo, 15, 13]] as [$site, $receiver, $allocated, $received]) {
                 $allocation = $example->allocations()->create([
                     'request_id' => Str::uuid()->toString(), 'receiver_id' => $site->id, 'quantity' => $allocated,
+                    'dispatch_required' => true, 'dispatched_at' => now()->subMinutes(40),
                 ]);
                 $this->event($example, $owner, 'allocated', $allocated, $allocation->id);
+                $this->event($example, $owner, 'dispatched', $allocated, $allocation->id);
                 $allocation->update([
                     'received_quantity' => $received,
                     'received_at' => now()->subMinutes(20),

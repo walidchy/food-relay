@@ -9,6 +9,11 @@ return [
     'available' => 'Il reste :quantity :unit à attribuer.',
     'already_received' => 'Une réception a déjà été enregistrée.',
     'received_max' => 'Saisissez une quantité inférieure ou égale à :quantity :unit.',
+    'already_dispatched' => 'Le départ et la note de remise ont déjà été enregistrés pour cette livraison.',
+    'dispatch_unavailable' => 'Cette livraison ne peut pas être expédiée.',
+    'already_cancelled' => 'Cette livraison a déjà été annulée avec une autre note.',
+    'cancel_unavailable' => 'Seules les livraisons en attente d’expédition peuvent être annulées.',
+    'dispatch_first' => 'Enregistrez l’expédition avant de confirmer la réception.',
     'already_resolved' => 'Cet écart a déjà été réglé.',
     'no_shortage' => 'Aucun écart n’a été enregistré pour cette livraison.',
     'units' => [

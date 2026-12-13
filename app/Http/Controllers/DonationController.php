@@ -21,8 +21,7 @@ class DonationController extends Controller
         $organization = $this->organization($request);
         $donations = Donation::visibleTo($organization)
             ->with(['donor', 'allocations.receiver'])
-            ->latest('id')->get()
-            ->map(fn (Donation $donation) => $this->present($donation, $organization));
+            ->latest('id')->get();
 
         $partners = $organization->kind === 'coordinator'
             ? Organization::where('network_id', $organization->network_id)
@@ -33,7 +32,8 @@ class DonationController extends Controller
             'user' => ['name' => $request->user()->name, 'role' => $organization->kind, 'organization' => $organization->name],
             'network' => DB::table('networks')->where('id', $organization->network_id)->value('name'),
             'partners' => $partners,
-            'donations' => $donations,
+            'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),
+            'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations) : [],
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -149,7 +149,7 @@ class DonationController extends Controller
             }
 
             abort_if($donation->collected_quantity === null, 409, __('relay.confirm_first'));
-            $available = $donation->collected_quantity - $donation->allocations()->sum('quantity');
+            $available = $donation->collected_quantity - $donation->allocations()->active()->sum('quantity');
             if ($fields['quantity'] > $available) {
                 throw ValidationException::withMessages(['quantity' => __('relay.available', [
                     'quantity' => $available,
@@ -157,13 +157,57 @@ class DonationController extends Controller
                 ])]);
             }
 
-            $allocation = $donation->allocations()->create($fields);
+            $allocation = $donation->allocations()->create($fields + ['dispatch_required' => true]);
             $this->record($request, $donation, 'allocated', $fields, $allocation);
 
             return $allocation;
         }, 3);
 
         return response()->json(['id' => $allocation->id], $allocation->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function dispatch(Request $request, int $id, int $allocationId): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        $note = $request->validate(['note' => ['nullable', 'string', 'max:500']])['note'] ?? null;
+
+        DB::transaction(function () use ($request, $organization, $id, $allocationId, $note) {
+            $donation = $this->lockDonation($organization, $id);
+            $allocation = $donation->allocations()->findOrFail($allocationId);
+            if ($allocation->dispatched_at !== null) {
+                abort_unless($allocation->dispatch_note === $note, 409, __('relay.already_dispatched'));
+
+                return;
+            }
+            abort_unless($allocation->awaitingDispatch(), 409, __('relay.dispatch_unavailable'));
+
+            $allocation->update(['dispatched_at' => now(), 'dispatch_note' => $note]);
+            $this->record($request, $donation, 'dispatched', ['quantity' => $allocation->quantity, 'note' => $note], $allocation);
+        }, 3);
+
+        return response()->json(['id' => $allocationId]);
+    }
+
+    public function cancelAllocation(Request $request, int $id, int $allocationId): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        $note = $request->validate(['note' => ['required', 'string', 'max:500']])['note'];
+
+        DB::transaction(function () use ($request, $organization, $id, $allocationId, $note) {
+            $donation = $this->lockDonation($organization, $id);
+            $allocation = $donation->allocations()->findOrFail($allocationId);
+            if ($allocation->cancelled_at !== null) {
+                abort_unless($allocation->cancellation_note === $note, 409, __('relay.already_cancelled'));
+
+                return;
+            }
+            abort_unless($allocation->awaitingDispatch(), 409, __('relay.cancel_unavailable'));
+
+            $allocation->update(['cancelled_at' => now(), 'cancellation_note' => $note]);
+            $this->record($request, $donation, 'cancelled', ['quantity' => $allocation->quantity, 'note' => $note], $allocation);
+        }, 3);
+
+        return response()->json(['id' => $allocationId]);
     }
 
     public function receive(Request $request, int $id, int $allocationId): JsonResponse
@@ -178,7 +222,7 @@ class DonationController extends Controller
 
         DB::transaction(function () use ($request, $id, $allocationId, $organization, $quantity, $note) {
             $donation = $this->lockDonation($organization, $id);
-            $allocation = $donation->allocations()
+            $allocation = $donation->allocations()->active()
                 ->when($organization->kind === 'receiver', fn ($query) => $query->where('receiver_id', $organization->id))
                 ->findOrFail($allocationId);
             if ($allocation->received_quantity !== null) {
@@ -186,6 +230,8 @@ class DonationController extends Controller
 
                 return;
             }
+            abort_if($allocation->awaitingDispatch(), 409, __('relay.dispatch_first'));
+
             if ($quantity > $allocation->quantity) {
                 throw ValidationException::withMessages(['quantity' => __('relay.received_max', [
                     'quantity' => $allocation->quantity,
@@ -210,7 +256,7 @@ class DonationController extends Controller
 
         DB::transaction(function () use ($request, $id, $allocationId, $organization, $data) {
             $donation = $this->lockDonation($organization, $id);
-            $allocation = $donation->allocations()->findOrFail($allocationId);
+            $allocation = $donation->allocations()->active()->findOrFail($allocationId);
             if ($allocation->resolved_at !== null) {
                 abort_unless(
                     $allocation->resolution === $data['resolution'] && $allocation->resolution_note === $data['note'],
@@ -250,7 +296,7 @@ class DonationController extends Controller
             $output = fopen('php://output', 'w');
             fputcsv($output, [
                 'Donation ID', 'Product', 'Donor', 'Pickup date', 'Unit', 'Offered', 'Collected',
-                'Allocated', 'Received', 'Pending receipts', 'Unresolved quantity', 'Status',
+                'Allocated', 'Received', 'Pending receipts', 'Unresolved quantity', 'Status', 'Awaiting dispatch',
             ], escape: '');
             $query->chunkById(200, function (Collection $donations) use ($output) {
                 foreach ($donations as $donation) {
@@ -259,6 +305,7 @@ class DonationController extends Controller
                         $donation->id, $this->csvText($donation->product), $this->csvText($donation->donor->name), $donation->pickup_date,
                         $donation->unit, $donation->offered_quantity, $donation->collected_quantity,
                         $totals['assigned'], $totals['received'], $totals['pending'], $totals['shortage'], $totals['status'],
+                        $totals['awaiting_dispatch'],
                     ], escape: '');
                 }
             });
@@ -281,18 +328,13 @@ class DonationController extends Controller
 
     private function present(Donation $donation, Organization $organization, bool $detail = false): array
     {
-        $totals = $donation->totals();
+        $receiver = $organization->kind === 'receiver';
+        $totals = $donation->totals($receiver ? $organization->id : null);
         $result = $donation->only(['id', 'product', 'unit', 'pickup_date', 'offered_quantity', 'collected_quantity']);
         $result['donor'] = $donation->donor->name;
 
-        if ($organization->kind === 'receiver') {
-            $allocations = $donation->allocations->where('receiver_id', $organization->id);
-            $totals['assigned'] = $allocations->sum('quantity');
-            $totals['received'] = $allocations->sum('received_quantity');
-            $totals['pending'] = $allocations->whereNull('received_quantity')->count();
-            $totals['shortage'] = $allocations->whereNotNull('received_quantity')->whereNull('resolved_at')
-                ->sum(fn (Allocation $item) => $item->quantity - $item->received_quantity);
-            $totals['status'] = $totals['shortage'] ? 'shortage' : ($totals['pending'] ? 'in_transit' : 'closed');
+        if ($receiver) {
+            $allocations = $donation->allocations->where('receiver_id', $organization->id)->whereNull('cancelled_at');
             unset($result['offered_quantity'], $result['collected_quantity'], $totals['unassigned']);
         } else {
             $allocations = $donation->allocations;
@@ -304,11 +346,28 @@ class DonationController extends Controller
         if ($detail && $organization->kind !== 'donor') {
             $result['allocations'] = $allocations->values()->map(fn (Allocation $item) => $item->only([
                 'id', 'receiver_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
-                'resolution', 'resolution_note', 'resolved_at',
-            ]) + ['receiver' => $item->receiver->name]);
+                'resolution', 'resolution_note', 'resolved_at', 'dispatched_at', 'dispatch_note',
+                'cancelled_at', 'cancellation_note',
+            ]) + ['receiver' => $item->receiver->name, 'awaiting_dispatch' => $item->awaitingDispatch()]);
         }
 
         return $result + $totals;
+    }
+
+    private function dispatchQueue(Collection $donations): array
+    {
+        return $donations->flatMap(fn (Donation $donation) => $donation->allocations
+            ->whereNull('received_quantity')->whereNull('cancelled_at')
+            ->map(fn (Allocation $item) => [
+                'id' => $item->id,
+                'donation_id' => $donation->id,
+                'product' => $donation->product,
+                'receiver' => $item->receiver->name,
+                'quantity' => $item->quantity,
+                'unit' => $donation->unit,
+                'awaiting_dispatch' => $item->awaitingDispatch(),
+                'dispatched_at' => $item->dispatched_at,
+            ]))->values()->all();
     }
 
     private function record(Request $request, Donation $donation, string $action, array $details, ?Allocation $allocation = null): void

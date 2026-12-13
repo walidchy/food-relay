@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
+import DispatchBoard from './DispatchBoard';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
 import '../css/relay.css';
 
@@ -81,7 +82,7 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
   const pages = [
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
-    ...(user.role === 'coordinator' ? [['reports', 'Export', ArrowDownToLine]] : []),
+    ...(user.role === 'coordinator' ? [['dispatch', 'Dispatch', Truck], ['reports', 'Export', ArrowDownToLine]] : []),
   ];
   return (
     <aside className="sidebar">
@@ -107,16 +108,20 @@ function Status({ type }) {
   return <span className={'status status-' + type}>{t(statuses[type])}</span>;
 }
 
-function Overview({ donations, filter }) {
+function Overview({ donations, filter, dispatchCount, onDispatch }) {
   const { number: formatNumber, t } = useLocale();
   const stats = [
     { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
     { label: 'Awaiting collection', number: donations.filter((d) => d.status === 'announced').length, icon: CalendarDays, key: 'announced', tone: 'blue' },
-    { label: 'Awaiting receipt', number: donations.filter((d) => d.pending > 0).length, icon: Truck, key: 'pending', tone: 'purple' },
+    { label: 'Awaiting receipt', number: donations.filter((d) => d.pending > 0).length, icon: CircleCheck, key: 'pending', tone: 'purple' },
     { label: 'Open discrepancies', number: donations.filter((d) => d.shortage > 0).length, icon: CircleAlert, key: 'shortage', tone: 'amber' },
   ];
+  if (dispatchCount != null) {
+    stats.splice(2, 0, { label: 'Deliveries to dispatch', number: dispatchCount, icon: Truck, key: 'dispatch', tone: 'mint' });
+  }
   return <section aria-label={t('Donation totals')} className="metrics">
-    {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric" onClick={() => filter(key)}>
+    {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric"
+      onClick={key === 'dispatch' ? onDispatch : () => filter(key)}>
       <span className={'metric-icon ' + tone}><Icon size={20} aria-hidden="true" /></span>
       <ArrowUpRight size={15} className="metric-arrow" aria-hidden="true" />
       <strong>{formatNumber(number)}</strong>
@@ -247,7 +252,7 @@ function CopyDonationLink({ id }) {
 
 function Workspace({ data, refresh, onLogout }) {
   const { t } = useLocale();
-  const { user, network, partners, donations } = data;
+  const { user, network, partners, donations, dispatches } = data;
   const [view, setView] = useState('overview');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -258,6 +263,12 @@ function Workspace({ data, refresh, onLogout }) {
   const [message, setMessage] = useState('');
   const [detailRevision, reviseDetail] = useState(0);
   const coordinator = user.role === 'coordinator';
+  const pageHeading = {
+    overview: ['Donation overview', 'Follow collections and deliveries across your workspace.'],
+    donations: ['Donations', 'Find donations and open their delivery records.'],
+    dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
+    reports: ['Export', 'Save your workspace records as a CSV file.'],
+  }[view];
 
   useEffect(() => {
     const sync = () => {
@@ -341,16 +352,20 @@ function Workspace({ data, refresh, onLogout }) {
         <div className="content-body">
           <header className="page-heading">
             <div>
-              <h1>{t(view === 'overview' ? 'Donation overview' : view === 'donations' ? 'Donations' : 'Export')}</h1>
-              <p>{t(view === 'overview' ? 'Follow collections and deliveries across your workspace.'
-                : view === 'donations' ? 'Find donations and open their delivery records.' : 'Save your workspace records as a CSV file.')}</p>
+              <h1>{t(pageHeading[0])}</h1>
+              <p>{t(pageHeading[1])}</p>
             </div>
-            {view !== 'reports' && user.role !== 'receiver' &&
+            {(view === 'overview' || view === 'donations') && user.role !== 'receiver' &&
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'reports' ? <ExportPanel /> : <>
-            {view === 'overview' && <Overview donations={donations} filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }} />}
+          {view === 'reports' ? <ExportPanel /> : view === 'dispatch' ? (
+            <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
+          ) : <>
+            {view === 'overview' && <Overview donations={donations}
+              filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }}
+              dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
+              onDispatch={() => navigate('dispatch')} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}
@@ -381,9 +396,11 @@ function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestVersion = useRef(0);
   const refresh = async () => {
+    const version = ++requestVersion.current;
     const workspace = await relayRequest('/api/workspace');
-    setData(workspace);
+    if (version === requestVersion.current) setData(workspace);
     return workspace;
   };
   const boot = async () => {
@@ -404,6 +421,7 @@ function App() {
   if (!data) return <Login onLoggedIn={refresh} />;
   return <Workspace data={data} refresh={refresh} onLogout={async () => {
     await relayRequest('/logout', { body: {} });
+    requestVersion.current += 1;
     setData(null);
   }} />;
 }
