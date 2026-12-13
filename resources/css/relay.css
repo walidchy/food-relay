@@ -100,6 +100,21 @@ p { color: var(--muted); }
 .workspace-content { min-width: 0; }
 .content-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; padding: .85rem clamp(1rem, 4vw, 3rem); background: #fff; border-bottom: 1px solid var(--border); font-size: .88rem; font-weight: 600; min-height: 3.6rem; }
 .demo-indicator { background: #ecf0e8; color: #34483a; border-radius: 1rem; padding: .22rem .55rem; font-size: .75rem; }
+.content-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.language-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  width: fit-content;
+  padding-inline: .45rem .2rem;
+  border: 1px solid #a9bbb0;
+  border-radius: .55rem;
+  background: #fff;
+  color: var(--ink);
+}
+.language-picker svg { flex-shrink: 0; }
+.language-picker select { min-height: 44px; border: 0; padding-inline: .15rem .3rem; background: #fff; color: inherit; font-size: .85rem; }
+.login-language { margin-bottom: .85rem; }
 .content-body { padding: clamp(1.1rem, 4vw, 3rem); max-width: 93rem; margin-inline: auto; }
 .page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.4rem; }
 .page-heading p { margin-top: .48rem; }
@@ -166,6 +181,8 @@ tbody tr:hover { background: #f8fbf8; }
 .dialog-heading { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: #fff; padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
 .dialog-heading h2 { overflow-wrap: anywhere; }
 .dialog-body { padding: .9rem 1rem 1.2rem; }
+.donation-share { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; margin-bottom: .8rem; }
+.donation-share .field { flex: 1 0 100%; }
 .action-form fieldset { min-inline-size: 0; display: grid; gap: .8rem; border: 0; padding: 0; margin: 0; }
 .action-form button { justify-self: start; }
 .detail-subtitle, .pickup-address { margin-bottom: .5rem; font-size: .88rem; }

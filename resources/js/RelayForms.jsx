@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, X } from 'lucide-react';
-import { actions, displayDate, qty, relayRequest, resolutions } from './relay-data';
+import { actions, relayRequest, resolutions } from './relay-data';
+import { useLocale } from './RelayLocale';
 
 export function RelayDialog({ title, onClose, children }) {
+  const { t } = useLocale();
   const titleId = useId();
   const ref = useRef(null);
   useEffect(() => {
@@ -17,7 +19,7 @@ export function RelayDialog({ title, onClose, children }) {
     }}>
       <header className="dialog-heading">
         <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" type="button" onClick={onClose} aria-label="Close dialog"><X size={20} /></button>
+        <button className="icon-button" type="button" onClick={onClose} aria-label={t('Close dialog')}><X size={20} /></button>
       </header>
       {children}
     </dialog>
@@ -25,11 +27,13 @@ export function RelayDialog({ title, onClose, children }) {
 }
 
 export function Field({ label, children }) {
+  const { t } = useLocale();
   const id = useId();
-  return <label className="field"><span id={id}>{label}</span>{React.cloneElement(children, { 'aria-labelledby': id })}</label>;
+  return <label className="field"><span id={id}>{t(label)}</span>{React.cloneElement(children, { 'aria-labelledby': id })}</label>;
 }
 
 export function ActionForm({ children, path, text, onSaved, idempotent = false, className = '' }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const id = useRef(null);
@@ -64,27 +68,28 @@ export function ActionForm({ children, path, text, onSaved, idempotent = false, 
   return (
     <form onSubmit={submit} className={'action-form ' + className}>
       <fieldset disabled={busy}>{children}</fieldset>
-      {error && <p className="error-note" role="alert">{error}</p>}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Saving…' : text}<ArrowRight aria-hidden="true" size={16} /></button>
+      {error && <p className="error-note" role="alert">{t(error)}</p>}
+      <button className="button primary" type="submit" disabled={busy}>{t(busy ? 'Saving…' : text)}<ArrowRight aria-hidden="true" size={16} /></button>
     </form>
   );
 }
 
 export function NewDonation({ partners, coordinator, onSaved }) {
+  const { t } = useLocale();
   const donors = partners.filter((partner) => partner.kind === 'donor');
   return (
     <ActionForm path="/api/donations" text="Announce donation" onSaved={onSaved} idempotent>
       {coordinator && <Field label="Donor">
-        <select name="donor_id" required defaultValue=""><option value="" disabled>Select a donor</option>
+        <select name="donor_id" required defaultValue=""><option value="" disabled>{t('Select a donor')}</option>
           {donors.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
         </select>
       </Field>}
-      <Field label="Product"><input name="product" required maxLength={120} placeholder="e.g. Seasonal vegetables" /></Field>
+      <Field label="Product"><input name="product" required maxLength={120} placeholder={t('e.g. Seasonal vegetables')} /></Field>
       <div className="form-pair">
         <Field label="Offered quantity"><input name="offered_quantity" type="number" min={1} max={1000000} required /></Field>
         <Field label="Unit"><select name="unit" defaultValue="crates">
-          <option value="crates">Crates</option><option value="kg">Kilograms</option>
-          <option value="boxes">Boxes</option><option value="items">Items</option>
+          <option value="crates">{t('Crates')}</option><option value="kg">{t('Kilograms')}</option>
+          <option value="boxes">{t('Boxes')}</option><option value="items">{t('Items')}</option>
         </select></Field>
       </div>
       <Field label="Pickup date"><input name="pickup_date" type="date" required /></Field>
@@ -94,26 +99,29 @@ export function NewDonation({ partners, coordinator, onSaved }) {
 }
 
 function Delivery({ donation, allocation, coordinator, onSaved }) {
+  const { t, qty } = useLocale();
   const { id, receiver, quantity, received_quantity: received, resolution } = allocation;
   const path = '/api/donations/' + donation.id + '/allocations/' + id;
   const missing = received == null ? 0 : quantity - received;
   return (
     <li className="delivery">
       <div className="delivery-header">
-        <div><h4>{receiver}</h4><p>{qty(quantity, donation.unit)} allocated</p></div>
+        <div><h4>{receiver}</h4><p>{t('{quantity} allocated', { quantity: qty(quantity, donation.unit) })}</p></div>
         <span className={'status ' + (missing && !resolution ? 'status-shortage' : received == null ? 'status-in_transit' : 'status-closed')}>
-          {received == null ? 'Awaiting receipt' : resolution ? resolutions[resolution] : missing ? qty(missing, donation.unit) + ' missing' : 'Received'}
+          {missing && !resolution
+            ? t('{quantity} missing', { quantity: qty(missing, donation.unit) })
+            : t(received == null ? 'Awaiting receipt' : resolution ? resolutions[resolution] : 'Received')}
         </span>
       </div>
       {received != null && <p className="delivery-note">
-        {qty(received, donation.unit)} received. {allocation.receipt_note}
+        {t('{quantity} received.', { quantity: qty(received, donation.unit) })} {allocation.receipt_note}
       </p>}
       {allocation.resolution_note && <p className="delivery-note">
-        <strong>{qty(missing, donation.unit)} accounted for.</strong> {allocation.resolution_note}
+        <strong>{t('{quantity} accounted for.', { quantity: qty(missing, donation.unit) })}</strong> {allocation.resolution_note}
       </p>}
       {received == null && (
         <details>
-          <summary>Record receipt</summary>
+          <summary>{t('Record receipt')}</summary>
           <ActionForm path={path + '/receive'} text="Confirm receipt" onSaved={onSaved}>
             <Field label="Received quantity"><input name="quantity" type="number" min={0} max={quantity} defaultValue={quantity} required /></Field>
             <Field label="Receipt note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
@@ -122,11 +130,11 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
       )}
       {coordinator && missing > 0 && !resolution && (
         <details>
-          <summary>Resolve discrepancy</summary>
+          <summary>{t('Resolve discrepancy')}</summary>
           <ActionForm path={path + '/resolve'} text="Save resolution" onSaved={onSaved}>
             <Field label="Outcome"><select name="resolution" required defaultValue="">
-              <option value="" disabled>Select an outcome</option>
-              {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="" disabled>{t('Select an outcome')}</option>
+              {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </select></Field>
             <Field label="Resolution note"><textarea name="note" rows={2} maxLength={500} required /></Field>
           </ActionForm>
@@ -137,6 +145,7 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
 }
 
 export function DonationDetails({ donation, role, partners, onSaved }) {
+  const { t, qty, displayDate } = useLocale();
   const d = donation;
   const path = '/api/donations/' + d.id;
   const coordinator = role === 'coordinator';
@@ -146,25 +155,25 @@ export function DonationDetails({ donation, role, partners, onSaved }) {
       <p className="detail-subtitle">{d.donor} <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</p>
       {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
       <dl className="quantity-grid">
-        {role !== 'receiver' && <div><dt>Offered</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
-        {role !== 'receiver' && <div><dt>Collected</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
-        {d.unassigned > 0 && <div><dt>Unallocated</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}
-        <div><dt>Allocated</dt><dd>{qty(d.assigned, d.unit)}</dd></div>
-        <div><dt>Received</dt><dd>{qty(d.received, d.unit)}</dd></div>
+        {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
+        {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
+        {d.unassigned > 0 && <div><dt>{t('Unallocated')}</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}
+        <div><dt>{t('Allocated')}</dt><dd>{qty(d.assigned, d.unit)}</dd></div>
+        <div><dt>{t('Received')}</dt><dd>{qty(d.received, d.unit)}</dd></div>
       </dl>
-      {d.shortage > 0 && <p className="discrepancy-note">{qty(d.shortage, d.unit)} remain unresolved.</p>}
+      {d.shortage > 0 && <p className="discrepancy-note">{t('{quantity} remain unresolved.', { quantity: qty(d.shortage, d.unit) })}</p>}
       {coordinator && d.collected_quantity == null && (
-        <section className="detail-section"><h3>Confirm collection</h3>
+        <section className="detail-section"><h3>{t('Confirm collection')}</h3>
           <ActionForm path={path + '/collect'} text="Confirm collection" onSaved={onSaved}>
             <Field label="Collected quantity"><input name="quantity" type="number" min={1} max={1000000} defaultValue={d.offered_quantity} required /></Field>
           </ActionForm>
         </section>
       )}
       {coordinator && d.unassigned > 0 && (
-        <section className="detail-section"><h3>Allocate a delivery</h3>
+        <section className="detail-section"><h3>{t('Allocate a delivery')}</h3>
           <ActionForm path={path + '/allocations'} text="Allocate delivery" onSaved={onSaved} idempotent>
             <Field label="Receiving site"><select name="receiver_id" required defaultValue="">
-              <option value="" disabled>Select a site</option>
+              <option value="" disabled>{t('Select a site')}</option>
               {receivers.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
             </select></Field>
             <Field label="Allocation quantity"><input name="quantity" type="number" min={1} max={d.unassigned} required /></Field>
@@ -172,16 +181,16 @@ export function DonationDetails({ donation, role, partners, onSaved }) {
         </section>
       )}
       {d.allocations?.length > 0 && <section className="detail-section">
-        <h3>Deliveries</h3>
+        <h3>{t('Deliveries')}</h3>
         <ul className="deliveries">{d.allocations.map((allocation) => (
           <Delivery key={allocation.id} allocation={allocation} donation={d} coordinator={coordinator} onSaved={onSaved} />
         ))}</ul>
       </section>}
       {d.events.length > 0 && <section className="detail-section">
-        <h3>Activity history</h3>
+        <h3>{t('Activity history')}</h3>
         <ol className="history">{d.events.map((event, index) => <li key={event.id}>
           {index === 0 ? <Check aria-hidden="true" size={17} /> : <Clock3 aria-hidden="true" size={17} />}
-          <div><strong>{actions[event.action]}{event.quantity == null ? '' : ' · ' + qty(event.quantity, d.unit)}</strong>
+          <div><strong>{t(actions[event.action])}{event.quantity == null ? '' : ' · ' + qty(event.quantity, d.unit)}</strong>
             <p>{event.name} <span aria-hidden="true">·</span> {displayDate(event.created_at, true)}</p></div>
         </li>)}</ol>
       </section>}

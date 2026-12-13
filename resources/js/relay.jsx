@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownToLine, ArrowRight, ArrowUpRight, Boxes, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, LayoutGrid, LogOut, Package, Plus, Search, Sprout, Truck,
+  ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck,
 } from 'lucide-react';
-import { displayDate, demo, qty, relayRequest, searchText, statuses } from './relay-data';
+import { demo, donationReference, relayRequest, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
+import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
 import '../css/relay.css';
 
 const app = document.getElementById('app');
@@ -19,6 +20,7 @@ function Brand() {
 }
 
 function Login({ onLoggedIn }) {
+  const { t } = useLocale();
   const [email, setEmail] = useState('');
   const password = useRef(null);
   const [error, setError] = useState('');
@@ -42,29 +44,30 @@ function Login({ onLoggedIn }) {
       <section className="login-brand">
         <Brand />
         <div>
-          <h1>Track every food donation</h1>
-          <p>Coordinate collections, handoffs and receipts across your local network.</p>
+          <h1>{t('Track every food donation')}</h1>
+          <p>{t('Coordinate collections, handoffs and receipts across your local network.')}</p>
         </div>
         <div className="login-flow">
-          <span><Package size={18} aria-hidden="true" /> Collection</span><ArrowRight size={16} aria-hidden="true" />
-          <span><Truck size={18} aria-hidden="true" /> Delivery</span><ArrowRight size={16} aria-hidden="true" />
-          <span><CircleCheck size={18} aria-hidden="true" /> Receipt</span>
+          <span><Package size={18} aria-hidden="true" /> {t('Collection')}</span><ArrowRight size={16} aria-hidden="true" />
+          <span><Truck size={18} aria-hidden="true" /> {t('Delivery')}</span><ArrowRight size={16} aria-hidden="true" />
+          <span><CircleCheck size={18} aria-hidden="true" /> {t('Receipt')}</span>
         </div>
       </section>
       <section className="login-side">
         <div className="login-panel">
-          <h2>Sign in to your workspace</h2>
+          <LanguagePicker className="login-language" />
+          <h2>{t('Sign in to your workspace')}</h2>
           <form onSubmit={signIn}>
             <Field label="Email"><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
             <Field label="Password"><input ref={password} type="password" autoComplete="current-password" required /></Field>
-            {error && <p className="error-note" role="alert">{error}</p>}
-            <button className="button primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight size={17} aria-hidden="true" /></button>
+            {error && <p className="error-note" role="alert">{t(error)}</p>}
+            <button className="button primary" type="submit" disabled={busy}>{t(busy ? 'Signing in…' : 'Sign in')}<ArrowRight size={17} aria-hidden="true" /></button>
           </form>
           {demo && <div className="demo-picker">
-            <h3>Demo accounts</h3>
-            <p>Choose a role and enter the demo password set during setup.</p>
+            <h3>{t('Demo accounts')}</h3>
+            <p>{t('Choose a role and enter the demo password set during setup.')}</p>
             <div>{Object.entries(demoAccounts).map(([role, address]) => (
-              <button type="button" key={role} onClick={() => { setEmail(address); password.current.focus(); }}>{role}</button>
+              <button type="button" key={role} onClick={() => { setEmail(address); password.current.focus(); }}>{t(role)}</button>
             ))}</div>
           </div>}
         </div>
@@ -74,6 +77,7 @@ function Login({ onLoggedIn }) {
 }
 
 function WorkspaceNav({ user, network, view, navigate, onLogout }) {
+  const { t } = useLocale();
   const pages = [
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
@@ -83,48 +87,52 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
     <aside className="sidebar">
       <Brand />
       <p className="network-name">{network}</p>
-      <nav aria-label="Workspace">
+      <nav aria-label={t('Workspace')}>
         {pages.map(([id, label, Icon]) => <button type="button" key={id}
           aria-current={view === id ? 'page' : undefined} onClick={() => navigate(id)}>
-          <Icon size={19} aria-hidden="true" />{label}
+          <Icon size={19} aria-hidden="true" />{t(label)}
         </button>)}
       </nav>
       <div className="sidebar-user">
         <span className="avatar" aria-hidden="true">{user.name.split(/\s+/).slice(0, 2).map((piece) => piece[0]).join('')}</span>
-        <div><strong>{user.name}</strong><span>{roleNames[user.role]}</span></div>
-        <button type="button" className="sign-out" onClick={onLogout} aria-label="Sign out"><LogOut size={18} /></button>
+        <div><strong>{user.name}</strong><span>{t(roleNames[user.role])}</span></div>
+        <button type="button" className="sign-out" onClick={onLogout} aria-label={t('Sign out')}><LogOut size={18} /></button>
       </div>
     </aside>
   );
 }
 
 function Status({ type }) {
-  return <span className={'status status-' + type}>{statuses[type]}</span>;
+  const { t } = useLocale();
+  return <span className={'status status-' + type}>{t(statuses[type])}</span>;
 }
 
 function Overview({ donations, filter }) {
+  const { number: formatNumber, t } = useLocale();
   const stats = [
     { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
     { label: 'Awaiting collection', number: donations.filter((d) => d.status === 'announced').length, icon: CalendarDays, key: 'announced', tone: 'blue' },
     { label: 'Awaiting receipt', number: donations.filter((d) => d.pending > 0).length, icon: Truck, key: 'pending', tone: 'purple' },
     { label: 'Open discrepancies', number: donations.filter((d) => d.shortage > 0).length, icon: CircleAlert, key: 'shortage', tone: 'amber' },
   ];
-  return <section aria-label="Donation totals" className="metrics">
+  return <section aria-label={t('Donation totals')} className="metrics">
     {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric" onClick={() => filter(key)}>
       <span className={'metric-icon ' + tone}><Icon size={20} aria-hidden="true" /></span>
       <ArrowUpRight size={15} className="metric-arrow" aria-hidden="true" />
-      <strong>{number}</strong>
-      <span>{label}</span>
+      <strong>{formatNumber(number)}</strong>
+      <span>{t(label)}</span>
     </button>)}
   </section>;
 }
 
 function DonationList({ donations, status, setStatus, search, setSearch, onOpen, overview, receiver, reset }) {
+  const { displayDate, number, qty, t } = useLocale();
   const [page, setPage] = useState(1);
+  const terms = searchText(search).split(/\s+/);
   const matches = donations.filter((d) => {
-    const description = searchText([d.product, d.donor, d.id].join(' '));
+    const description = searchText([d.product, d.donor, d.id, donationReference(d.id)].join(' '));
     const statusMatches = !status || (status === 'pending' ? d.pending > 0 : status === d.status);
-    return statusMatches && searchText(search).split(/\s+/).every((term) => description.includes(term));
+    return statusMatches && terms.every((term) => description.includes(term));
   });
   const pageSize = 10;
   const pages = Math.max(1, Math.ceil(matches.length / pageSize));
@@ -133,80 +141,117 @@ function DonationList({ donations, status, setStatus, search, setSearch, onOpen,
     <section className="donations-panel" aria-labelledby="donation-list-heading">
       <header className="list-heading">
         <div>
-          <h2 id="donation-list-heading">{overview ? 'Recent donations' : 'All donations'}</h2>
-          <p role="status">{matches.length} {matches.length === 1 ? 'donation' : 'donations'}{matches.length !== donations.length ? ' of ' + donations.length : ''}</p>
+          <h2 id="donation-list-heading">{t(overview ? 'Recent donations' : 'All donations')}</h2>
+          <p role="status">{t(
+            (matches.length === 1 ? '{count} donation' : '{count} donations')
+              + (matches.length !== donations.length ? ' of {total}' : ''),
+            { count: number(matches.length), total: number(donations.length) },
+          )}</p>
         </div>
         <div className="list-controls">
-          <label className="filter-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Search donations"
-            placeholder="Search donations" value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} /></label>
-          <select aria-label="Filter by status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); }}>
-            <option value="">All statuses</option>
+          <label className="filter-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label={t('Search donations')}
+            placeholder={t('Search donations')} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} /></label>
+          <select aria-label={t('Filter by status')} value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); }}>
+            <option value="">{t('All statuses')}</option>
             {Object.entries(statuses).filter(([key]) => !receiver || !['announced', 'ready'].includes(key)).map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
+              <option key={key} value={key}>{t(label)}</option>
             ))}
-            <option value="pending">Has a delivery awaiting receipt</option>
+            <option value="pending">{t('Has a delivery awaiting receipt')}</option>
           </select>
         </div>
       </header>
       {matches.length ? <div className="table-wrap">
         <table role="table">
           <thead role="rowgroup"><tr role="row">
-            <th scope="col">Donation</th><th scope="col">Donor</th><th scope="col">Pickup date</th>
-            <th scope="col">Quantity</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Open</span></th>
+            <th scope="col">{t('Donation')}</th><th scope="col">{t('Donor')}</th><th scope="col">{t('Pickup date')}</th>
+            <th scope="col">{t('Quantity')}</th><th scope="col">{t('Status')}</th><th scope="col"><span className="sr-only">{t('Open')}</span></th>
           </tr></thead>
           <tbody role="rowgroup">
             {matches.slice((current - 1) * pageSize, current * pageSize).map((d) => (
               <tr key={d.id} role="row">
-                <td role="cell" data-label="Donation"><button type="button" className="donation-link" onClick={() => onOpen(d)}>
+                <td role="cell" data-label={t('Donation')}><button type="button" className="donation-link" onClick={() => onOpen(d.id)}>
                   <span className="product-icon"><Package size={18} aria-hidden="true" /></span>
-                  <span><strong>{d.product}</strong><small>FR-{String(d.id).padStart(4, '0')}</small></span>
+                  <span><strong>{d.product}</strong><small>{donationReference(d.id)}</small></span>
                 </button></td>
-                <td role="cell" data-label="Donor">{d.donor}</td>
-                <td role="cell" data-label="Pickup date">{displayDate(d.pickup_date)}</td>
-                <td role="cell" data-label="Quantity">{qty(receiver ? d.assigned : d.collected_quantity ?? d.offered_quantity, d.unit)}</td>
-                <td role="cell" data-label="Status"><Status type={d.status} /></td>
-                <td role="cell" className="table-action"><button type="button" className="icon-button" onClick={() => onOpen(d)} aria-label={'Open ' + d.product}><ArrowRight size={18} /></button></td>
+                <td role="cell" data-label={t('Donor')}>{d.donor}</td>
+                <td role="cell" data-label={t('Pickup date')}>{displayDate(d.pickup_date)}</td>
+                <td role="cell" data-label={t('Quantity')}>{qty(receiver ? d.assigned : d.collected_quantity ?? d.offered_quantity, d.unit)}</td>
+                <td role="cell" data-label={t('Status')}><Status type={d.status} /></td>
+                <td role="cell" className="table-action"><button type="button" className="icon-button" onClick={() => onOpen(d.id)} aria-label={t('Open {product}', { product: d.product })}><ArrowRight size={18} /></button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div> : <div className="empty-state">
         <Package size={25} aria-hidden="true" />
-        <p>{donations.length ? 'No donations match these filters.' : 'No donations are visible to your account yet.'}</p>
-        {donations.length > 0 && <button type="button" className="button secondary" onClick={() => { setPage(1); reset(); }}>Clear filters</button>}
+        <p>{t(donations.length ? 'No donations match these filters.' : 'No donations are visible to your account yet.')}</p>
+        {donations.length > 0 && <button type="button" className="button secondary" onClick={() => { setPage(1); reset(); }}>{t('Clear filters')}</button>}
       </div>}
       {pages > 1 && <div className="pagination">
-        <button type="button" className="button secondary" onClick={() => setPage(current - 1)} disabled={current <= 1}>Previous</button>
-        <span>Page {current} of {pages}</span>
-        <button type="button" className="button secondary" onClick={() => setPage(current + 1)} disabled={current >= pages}>Next</button>
+        <button type="button" className="button secondary" onClick={() => setPage(current - 1)} disabled={current <= 1}>{t('Previous')}</button>
+        <span>{t('Page {current} of {pages}', { current: number(current), pages: number(pages) })}</span>
+        <button type="button" className="button secondary" onClick={() => setPage(current + 1)} disabled={current >= pages}>{t('Next')}</button>
       </div>}
     </section>
   );
 }
 
 function ExportPanel() {
+  const { t } = useLocale();
   const [from, setFrom] = useState('');
   return (
     <section className="donations-panel export-panel">
-      <h2>Download donation records</h2>
-      <p>Export quantities, receipt counts and unresolved discrepancies. You can limit the export by pickup date.</p>
+      <h2>{t('Download donation records')}</h2>
+      <p>{t('Export quantities, receipt counts and unresolved discrepancies. You can limit the export by pickup date.')}</p>
       <form action="/api/donations/export" method="get">
         <div className="form-pair">
           <Field label="From"><input type="date" name="from" value={from} onChange={(event) => setFrom(event.target.value)} /></Field>
           <Field label="To"><input type="date" name="to" min={from || undefined} /></Field>
         </div>
-        <button type="submit" className="button primary"><ArrowDownToLine size={17} aria-hidden="true" /> Download CSV</button>
+        <button type="submit" className="button primary"><ArrowDownToLine size={17} aria-hidden="true" /> {t('Download CSV')}</button>
       </form>
     </section>
   );
 }
 
+function selectedDonationId() {
+  const value = new URLSearchParams(window.location.search).get('donation');
+  const id = Number(value);
+  return /^[1-9]\d*$/.test(value ?? '') && Number.isSafeInteger(id) ? id : null;
+}
+
+function CopyDonationLink({ id }) {
+  const { t } = useLocale();
+  const [result, setResult] = useState('');
+  const url = new URL(window.location.pathname, window.location.origin);
+  url.searchParams.set('donation', id);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setResult('copied');
+    } catch {
+      setResult('manual');
+    }
+  };
+
+  return <div className="donation-share">
+    <button type="button" className="button secondary" onClick={copy}>
+      <Link size={16} aria-hidden="true" />{t('Copy donation link')}
+    </button>
+    {result === 'copied' && <span role="status">{t('Link copied.')}</span>}
+    {result === 'manual' && <Field label="Donation link">
+      <input readOnly value={url.href} onFocus={(event) => event.target.select()} />
+    </Field>}
+  </div>;
+}
+
 function Workspace({ data, refresh, onLogout }) {
+  const { t } = useLocale();
   const { user, network, partners, donations } = data;
   const [view, setView] = useState('overview');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState(null);
+  const [selectedId, setSelectedId] = useState(selectedDonationId);
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState('');
   const [newDonation, setNewDonation] = useState(false);
@@ -215,16 +260,48 @@ function Workspace({ data, refresh, onLogout }) {
   const coordinator = user.role === 'coordinator';
 
   useEffect(() => {
-    if (!selected) return;
+    const sync = () => {
+      const id = selectedDonationId();
+      if (id === selectedId) return;
+      setDetail(null);
+      setDetailError('');
+      setSelectedId(id);
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
     const controller = new AbortController();
-    relayRequest('/api/donations/' + selected.id, { signal: controller.signal }).then(setDetail)
-      .catch((failure) => { if (!controller.signal.aborted) setDetailError(failure.message); });
+    relayRequest('/api/donations/' + selectedId, { signal: controller.signal }).then((record) => {
+      if (!controller.signal.aborted) setDetail(record);
+    }).catch((failure) => { if (!controller.signal.aborted) setDetailError(failure.message); });
     return () => controller.abort();
-  }, [selected, detailRevision]);
+  }, [selectedId, detailRevision]);
 
   const reset = () => { setStatus(''); setSearch(''); };
   const navigate = (target) => { setView(target); reset(); };
-  const open = (donation) => { setDetail(null); setDetailError(''); setSelected(donation); };
+  const open = (id) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('donation', id);
+    window.history.pushState({ foodRelayDonation: id }, '', url);
+    setDetail(null);
+    setDetailError('');
+    setSelectedId(id);
+  };
+  const close = () => {
+    if (window.history.state?.foodRelayDonation === selectedId) {
+      window.history.back();
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete('donation');
+    window.history.replaceState(window.history.state, '', url);
+    setSelectedId(null);
+    setDetail(null);
+    setDetailError('');
+  };
   const reload = async () => {
     setDetailError('');
     reviseDetail((value) => value + 1);
@@ -239,8 +316,8 @@ function Workspace({ data, refresh, onLogout }) {
     setNewDonation(false);
     reset();
     try {
-      const workspace = await refresh();
-      open(workspace.donations.find((donation) => donation.id === id) ?? { id, product: 'Donation details' });
+      await refresh();
+      open(id);
       setMessage('Donation announced.');
     } catch {
       setMessage('Donation announced. Refresh the page to see it.');
@@ -254,18 +331,24 @@ function Workspace({ data, refresh, onLogout }) {
     <div className="workspace">
       <WorkspaceNav user={user} network={network} view={view} navigate={navigate} onLogout={signOut} />
       <main className="workspace-content" id="workspace-main">
-        <div className="content-bar"><span>{user.organization}</span>{demo && <span className="demo-indicator">Fictional demo data</span>}</div>
+        <div className="content-bar">
+          <span>{user.organization}</span>
+          <div className="content-tools">
+            {demo && <span className="demo-indicator">{t('Fictional demo data')}</span>}
+            <LanguagePicker />
+          </div>
+        </div>
         <div className="content-body">
           <header className="page-heading">
             <div>
-              <h1>{view === 'overview' ? 'Donation overview' : view === 'donations' ? 'Donations' : 'Export'}</h1>
-              <p>{view === 'overview' ? 'Follow collections and deliveries across your workspace.'
-                : view === 'donations' ? 'Find donations and open their delivery records.' : 'Save your workspace records as a CSV file.'}</p>
+              <h1>{t(view === 'overview' ? 'Donation overview' : view === 'donations' ? 'Donations' : 'Export')}</h1>
+              <p>{t(view === 'overview' ? 'Follow collections and deliveries across your workspace.'
+                : view === 'donations' ? 'Find donations and open their delivery records.' : 'Save your workspace records as a CSV file.')}</p>
             </div>
             {view !== 'reports' && user.role !== 'receiver' &&
-              <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> New donation</button>}
+              <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
-          {message && <div className="workspace-message" role="status">{message}</div>}
+          {message && <div className="workspace-message" role="status">{t(message)}</div>}
           {view === 'reports' ? <ExportPanel /> : <>
             {view === 'overview' && <Overview donations={donations} filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
@@ -273,18 +356,20 @@ function Workspace({ data, refresh, onLogout }) {
           </>}
         </div>
       </main>
-      {newDonation && <RelayDialog title="Announce a donation" onClose={() => setNewDonation(false)}>
+      {newDonation && <RelayDialog title={t('Announce a donation')} onClose={() => setNewDonation(false)}>
         <div className="dialog-body">
           <NewDonation partners={partners} coordinator={coordinator} onSaved={announce} />
         </div>
       </RelayDialog>}
-      {selected && <RelayDialog title={detail?.product || selected.product} onClose={() => setSelected(null)}>
+      {selectedId && <RelayDialog title={detail?.product || t('Donation details')} onClose={close}>
         <div className="dialog-body">
-          {detailError && <div className="error-note" role="alert">{detailError}
-            <button type="button" className="button secondary" onClick={() => { setDetailError(''); reviseDetail((value) => value + 1); }}>Try again</button>
+          {detailError && <div className="error-note" role="alert">{t(detailError)}
+            <button type="button" className="button secondary" onClick={() => { setDetailError(''); reviseDetail((value) => value + 1); }}>{t('Try again')}</button>
           </div>}
-          {detail ? <DonationDetails donation={detail} role={user.role} partners={partners} onSaved={reload} />
-            : !detailError && <p role="status">Loading donation…</p>}
+          {detail ? <>
+            <CopyDonationLink key={detail.id} id={detail.id} />
+            <DonationDetails donation={detail} role={user.role} partners={partners} onSaved={reload} />
+          </> : !detailError && <p role="status">{t('Loading donation…')}</p>}
         </div>
       </RelayDialog>}
     </div>
@@ -292,6 +377,7 @@ function Workspace({ data, refresh, onLogout }) {
 }
 
 function App() {
+  const { t } = useLocale();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -311,8 +397,8 @@ function App() {
 
   if (loading || error) return <main className="app-state">
     <Brand />
-    {loading ? <p role="status">Opening workspace…</p> : <div role="alert"><p>{error}</p>
-      <button type="button" className="button primary" onClick={boot}>Try again</button></div>}
+    {loading ? <p role="status">{t('Opening workspace…')}</p> : <div role="alert"><p>{t(error)}</p>
+      <button type="button" className="button primary" onClick={boot}>{t('Try again')}</button></div>}
   </main>;
 
   if (!data) return <Login onLoggedIn={refresh} />;
@@ -322,4 +408,4 @@ function App() {
   }} />;
 }
 
-createRoot(app).render(<App />);
+createRoot(app).render(<RelayLocale><App /></RelayLocale>);

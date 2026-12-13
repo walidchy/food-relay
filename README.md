@@ -12,6 +12,8 @@ Food Relay is an open-source donation tracker for food rescue organizations. It 
 
 Each donation represents one product and one unit. The coordinator can allocate one donation to several sites. A donation closes once all collected units are allocated, every site has submitted a receipt, and any shortage has a recorded outcome.
 
+Choose English or French on the sign-in page or in the workspace. Search by product, donor or reference (for example, `FR-0004`). Use **Copy donation link** in a donation record to share it with a teammate who has access.
+
 ## Try the demo
 
 The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. Open the donation as the coordinator, choose **Resolve discrepancy**, select **Returned** and save a note. The record closes with 38 crates received and both returned crates accounted for in the history.

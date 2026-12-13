@@ -19,36 +19,39 @@ export const actions = {
 
 export const resolutions = { returned: 'Returned', damaged: 'Damaged', other: 'Other' };
 
+const requestErrors = {
+  401: 'Your session expired. Refresh the page to continue.',
+  403: 'You do not have permission to perform this action.',
+  404: 'This record is unavailable for your account.',
+  419: 'Your session expired. Refresh the page to continue.',
+  429: 'Too many attempts. Wait a moment and try again.',
+};
+
 export async function relayRequest(path, { body, signal } = {}) {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { Accept: 'application/json', ...(body === undefined ? {} : {
+    headers: { Accept: 'application/json', 'Accept-Language': document.documentElement.lang, ...(body === undefined ? {} : {
       'Content-Type': 'application/json',
       'X-CSRF-TOKEN': csrf,
     }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal,
+  }).catch((error) => {
+    if (signal?.aborted) throw error;
+    throw new Error('Check your connection and try again.');
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = response.status === 419
-      ? 'Your session expired. Refresh the page to continue.'
-      : Object.values(data.errors ?? {}).flat()[0] || data.message || 'The request could not be completed.';
+    const validation = response.status === 422 ? Object.values(data.errors ?? {}).flat()[0] : null;
+    const conflict = response.status === 409 ? data.message : null;
+    const message = validation || conflict || requestErrors[response.status] || 'The request could not be completed.';
     throw Object.assign(new Error(message), { status: response.status });
   }
   if (data.csrf) csrf = data.csrf;
   return data;
 }
 
-export function displayDate(value, includeTime = false) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return new Intl.DateTimeFormat(undefined, includeTime
-    ? { dateStyle: 'medium', timeStyle: 'short' }
-    : { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date);
-}
-
-export const qty = (value, unit) => value == null ? '—' : new Intl.NumberFormat().format(value) + ' ' + unit;
+export const donationReference = (id) => 'FR-' + String(id).padStart(4, '0');
 
 export function searchText(value) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();

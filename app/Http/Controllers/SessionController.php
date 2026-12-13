@@ -17,7 +17,7 @@ class SessionController extends Controller
         ]);
 
         if (! Auth::attempt($credentials)) {
-            throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
+            throw ValidationException::withMessages(['email' => __('relay.invalid_credentials')]);
         }
 
         $request->session()->regenerate();

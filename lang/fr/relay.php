@@ -1,0 +1,20 @@
+<?php
+
+return [
+    'invalid_credentials' => 'L’adresse e-mail ou le mot de passe est incorrect.',
+    'donation_conflict' => 'Cette demande a déjà créé un autre don.',
+    'already_collected' => 'La collecte a déjà été confirmée.',
+    'allocation_conflict' => 'Cette demande a déjà créé une autre attribution.',
+    'confirm_first' => 'Confirmez la collecte avant de répartir ce don.',
+    'available' => 'Il reste :quantity :unit à attribuer.',
+    'already_received' => 'Une réception a déjà été enregistrée.',
+    'received_max' => 'Saisissez une quantité inférieure ou égale à :quantity :unit.',
+    'already_resolved' => 'Cet écart a déjà été réglé.',
+    'no_shortage' => 'Aucun écart n’a été enregistré pour cette livraison.',
+    'units' => [
+        'crates' => 'caisse|caisses',
+        'boxes' => 'carton|cartons',
+        'items' => 'article|articles',
+        'kg' => 'kg',
+    ],
+];

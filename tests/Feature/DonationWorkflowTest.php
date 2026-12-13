@@ -121,6 +121,29 @@ class DonationWorkflowTest extends TestCase
         $this->getJson('/api/workspace')->assertUnauthorized();
     }
 
+    public function test_api_validation_uses_the_requested_language(): void
+    {
+        $credentials = ['email' => $this->coordinator->email, 'password' => 'wrong password'];
+
+        $this->postJson('/login', $credentials, ['Accept-Language' => 'fr-MA, en;q=0.8'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'L’adresse e-mail ou le mot de passe est incorrect.');
+
+        $this->postJson('/login', $credentials, ['Accept-Language' => 'en'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'The email or password is incorrect.');
+
+        $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement(['product' => '']), ['Accept-Language' => 'fr'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.product.0', 'Le champ produit est obligatoire.');
+
+        $id = $this->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $this->actingAs($this->coordinator)->postJson("/api/donations/{$id}/collect", ['quantity' => 1])->assertOk();
+        $this->postJson("/api/donations/{$id}/allocations", $this->allocation($this->firstSite, 2), ['Accept-Language' => 'fr'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.quantity.0', 'Il reste 1 caisse à attribuer.');
+    }
+
     private function announcement(array $overrides = []): array
     {
         return $overrides + [

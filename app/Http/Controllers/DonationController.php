@@ -97,7 +97,7 @@ class DonationController extends Controller
                 || $donation->pickup_date !== $fields['pickup_date']
                 || $donation->pickup_address !== $fields['pickup_address']
             ) {
-                abort(409, 'This request already created a different donation.');
+                abort(409, __('relay.donation_conflict'));
             }
 
             return $donation;
@@ -114,7 +114,7 @@ class DonationController extends Controller
         DB::transaction(function () use ($request, $id, $organization, $quantity) {
             $donation = $this->lockDonation($organization, $id);
             if ($donation->collected_quantity !== null) {
-                abort_unless($donation->collected_quantity === $quantity, 409, 'Collection has already been confirmed.');
+                abort_unless($donation->collected_quantity === $quantity, 409, __('relay.already_collected'));
 
                 return;
             }
@@ -142,16 +142,19 @@ class DonationController extends Controller
                 abort_unless(
                     $existing->receiver_id === (int) $fields['receiver_id'] && $existing->quantity === (int) $fields['quantity'],
                     409,
-                    'This request already created a different allocation.',
+                    __('relay.allocation_conflict'),
                 );
 
                 return $existing;
             }
 
-            abort_if($donation->collected_quantity === null, 409, 'Confirm collection before allocating this donation.');
+            abort_if($donation->collected_quantity === null, 409, __('relay.confirm_first'));
             $available = $donation->collected_quantity - $donation->allocations()->sum('quantity');
             if ($fields['quantity'] > $available) {
-                throw ValidationException::withMessages(['quantity' => "Only {$available} {$donation->unit} are available."]);
+                throw ValidationException::withMessages(['quantity' => __('relay.available', [
+                    'quantity' => $available,
+                    'unit' => trans_choice('relay.units.'.$donation->unit, $available),
+                ])]);
             }
 
             $allocation = $donation->allocations()->create($fields);
@@ -179,12 +182,15 @@ class DonationController extends Controller
                 ->when($organization->kind === 'receiver', fn ($query) => $query->where('receiver_id', $organization->id))
                 ->findOrFail($allocationId);
             if ($allocation->received_quantity !== null) {
-                abort_unless($allocation->received_quantity === $quantity && $allocation->receipt_note === $note, 409, 'A receipt has already been recorded.');
+                abort_unless($allocation->received_quantity === $quantity && $allocation->receipt_note === $note, 409, __('relay.already_received'));
 
                 return;
             }
             if ($quantity > $allocation->quantity) {
-                throw ValidationException::withMessages(['quantity' => "Enter a quantity up to {$allocation->quantity} {$donation->unit}."]);
+                throw ValidationException::withMessages(['quantity' => __('relay.received_max', [
+                    'quantity' => $allocation->quantity,
+                    'unit' => trans_choice('relay.units.'.$donation->unit, $allocation->quantity),
+                ])]);
             }
 
             $allocation->update(['received_quantity' => $quantity, 'receipt_note' => $note, 'received_at' => now()]);
@@ -209,7 +215,7 @@ class DonationController extends Controller
                 abort_unless(
                     $allocation->resolution === $data['resolution'] && $allocation->resolution_note === $data['note'],
                     409,
-                    'This discrepancy has already been resolved.',
+                    __('relay.already_resolved'),
                 );
 
                 return;
@@ -217,7 +223,7 @@ class DonationController extends Controller
             abort_if(
                 $allocation->received_quantity === null || $allocation->received_quantity === $allocation->quantity,
                 409,
-                'This delivery has no recorded shortage.',
+                __('relay.no_shortage'),
             );
 
             $allocation->update(['resolution' => $data['resolution'], 'resolution_note' => $data['note'], 'resolved_at' => now()]);
