@@ -73,10 +73,7 @@ class Donation extends Model
         $received = $allocations->sum('received_quantity');
         $awaitingDispatch = $allocations->filter(fn (Allocation $allocation) => $allocation->awaitingDispatch())->count();
         $pending = $allocations->whereNull('received_quantity')->count() - $awaitingDispatch;
-        $shortage = $allocations
-            ->whereNotNull('received_quantity')
-            ->whereNull('resolved_at')
-            ->sum(fn (Allocation $allocation) => $allocation->quantity - $allocation->received_quantity);
+        $shortage = $allocations->sum(fn (Allocation $allocation) => $allocation->unresolvedQuantity());
 
         $status = match (true) {
             $this->cancelled_at !== null => 'cancelled',

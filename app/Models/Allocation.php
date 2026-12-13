@@ -43,4 +43,11 @@ class Allocation extends Model
         return $this->dispatch_required && $this->dispatched_at === null
             && $this->cancelled_at === null && $this->received_quantity === null;
     }
+
+    public function unresolvedQuantity(): int
+    {
+        return $this->received_quantity !== null && $this->resolved_at === null && $this->cancelled_at === null
+            ? $this->quantity - $this->received_quantity
+            : 0;
+    }
 }

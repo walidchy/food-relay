@@ -20,6 +20,8 @@ In **Team**, coordinators can add donor and receiving organizations, generate in
 
 A donor or coordinator can cancel a donation before collection and record a reason. Canceled donations remain in the history and CSV and leave the pickup agenda.
 
+Open **Reports** to review an inclusive pickup date range. The dashboard uses the confirmed pickup date when available and shows the current collection, delivery and discrepancy totals for those donations. Quantities stay separate by unit and are grouped by receiving site and by week or month. Canceled donations are counted separately. The CSV uses the same pickup date range.
+
 Choose English or French on the sign-in page or in the workspace. Search by product, donor or reference (for example, `FR-0004`). Use **Copy donation link** in a donation record to share it with a teammate who has access.
 
 ## Try the demo

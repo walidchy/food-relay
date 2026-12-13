@@ -17,7 +17,8 @@ const french = {
   'Receiving site': 'Site bénéficiaire',
   'Overview': 'Vue d’ensemble',
   'Donations': 'Dons',
-  'Export': 'Exporter',
+  'Reports': 'Rapports',
+  'Review quantities, deliveries and open discrepancies for a selected period.': 'Consultez les quantités, les livraisons et les écarts sur une période donnée.',
   'Workspace': 'Espace de travail',
   'Sign out': 'Se déconnecter',
   'Announced': 'Annoncé',
@@ -52,8 +53,29 @@ const french = {
   'Previous': 'Précédent',
   'Page {current} of {pages}': 'Page {current} sur {pages}',
   'Next': 'Suivant',
-  'Download donation records': 'Télécharger le registre des dons',
-  'Export quantities, receipt counts and unresolved discrepancies. You can limit the export by pickup date.': 'Exportez les quantités, le nombre de réceptions et les écarts non résolus. Vous pouvez limiter l’export aux dates de collecte choisies.',
+  'Pickup date range': 'Période de collecte',
+  'The report shows the current status of donations with pickup dates in this range.': 'Le rapport montre l’état actuel des dons dont la date de collecte se situe dans cette période.',
+  'Apply dates': 'Appliquer les dates',
+  'Last 30 days': '30 derniers jours',
+  'Preparing report…': 'Préparation du rapport…',
+  'Showing {from} to {to}': 'Du {from} au {to}',
+  'No donations in this date range.': 'Aucun don sur cette période.',
+  'Period totals': 'Totaux de la période',
+  'Closed donations': 'Dons clôturés',
+  'Canceled donations': 'Dons annulés',
+  'Deliveries awaiting receipt': 'Livraisons à réceptionner',
+  'Donations with a discrepancy': 'Dons avec un écart',
+  'Quantities by unit': 'Quantités par unité',
+  'Unresolved quantity': 'Quantité à régulariser',
+  'No quantities recorded for this period.': 'Aucune quantité enregistrée sur cette période.',
+  'Collection and receipt trend': 'Évolution des collectes et réceptions',
+  'Quantities are grouped by pickup date.': 'Les quantités sont regroupées par date de collecte.',
+  'Week of {date}': 'Semaine du {date}',
+  'No collections or receipts recorded for this unit.': 'Aucune collecte ni réception enregistrée pour cette unité.',
+  'Receiving sites': 'Sites bénéficiaires',
+  'Recorded receipts': 'Réceptions enregistrées',
+  'Pending receipts': 'Réceptions en attente',
+  'No deliveries recorded for this period.': 'Aucune livraison enregistrée sur cette période.',
   'From': 'Du',
   'To': 'Au',
   'Download CSV': 'Télécharger le CSV',
@@ -66,7 +88,6 @@ const french = {
   'Donation overview': 'Vue d’ensemble des dons',
   'Follow collections and deliveries across your workspace.': 'Suivez les collectes et les livraisons de votre réseau.',
   'Find donations and open their delivery records.': 'Recherchez des dons et consultez leurs livraisons.',
-  'Save your workspace records as a CSV file.': 'Enregistrez les données de votre espace dans un fichier CSV.',
   'New donation': 'Nouveau don',
   'Announce a donation': 'Annoncer un don',
   'Try again': 'Réessayer',
@@ -230,6 +251,7 @@ function formatters(language, messages) {
   const locale = language === 'fr' ? 'fr-MA' : 'en';
   const decimal = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return {
     t: (message, values = {}) => {
@@ -238,6 +260,7 @@ function formatters(language, messages) {
     },
     number: (value) => decimal.format(value),
     displayDate: (value, includeTime = false) => value ? (includeTime ? dateTime : date).format(new Date(value)) : '—',
+    displayMonth: (value) => month.format(new Date(value)),
     qty: (value, unit) => {
       if (value == null) return '—';
       const label = units[language][unit]?.[value === 1 ? 0 : 1] ?? unit;

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\TeamController;
 use App\Http\Middleware\RequireCurrentAccess;
@@ -21,7 +22,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/team/invitations', [TeamController::class, 'invite']);
         Route::post('/team/invitations/{id}/revoke', [TeamController::class, 'revoke'])->whereNumber('id');
         Route::post('/team/members/{id}/access', [TeamController::class, 'changeAccess'])->whereNumber('id');
-        Route::get('/donations/export', [DonationController::class, 'export']);
+        Route::get('/donations/report', [ReportController::class, 'show']);
+        Route::get('/donations/export', [ReportController::class, 'export']);
         Route::post('/donations', [DonationController::class, 'store']);
         Route::get('/donations/{id}', [DonationController::class, 'show'])->whereNumber('id');
         Route::post('/donations/{id}/pickup', [DonationController::class, 'schedulePickup'])->whereNumber('id');

@@ -12,7 +12,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DonationController extends Controller
 {
@@ -358,38 +357,6 @@ class DonationController extends Controller
         return response()->json(['id' => $allocationId]);
     }
 
-    public function export(Request $request): StreamedResponse
-    {
-        $organization = $this->organization($request, ['coordinator']);
-        $dates = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
-        ]);
-        $query = Donation::visibleTo($organization)->with(['donor', 'allocations'])
-            ->when($dates['from'] ?? null, fn ($query, $date) => $query->whereRaw('coalesce(scheduled_pickup_date, pickup_date) >= ?', [$date]))
-            ->when($dates['to'] ?? null, fn ($query, $date) => $query->whereRaw('coalesce(scheduled_pickup_date, pickup_date) <= ?', [$date]));
-
-        return response()->streamDownload(function () use ($query) {
-            $output = fopen('php://output', 'w');
-            fputcsv($output, [
-                'Donation ID', 'Product', 'Donor', 'Pickup date', 'Unit', 'Offered', 'Collected',
-                'Allocated', 'Received', 'Pending receipts', 'Unresolved quantity', 'Status', 'Awaiting dispatch',
-            ], escape: '');
-            $query->chunkById(200, function (Collection $donations) use ($output) {
-                foreach ($donations as $donation) {
-                    $totals = $donation->totals();
-                    fputcsv($output, [
-                        $donation->id, $this->csvText($donation->product), $this->csvText($donation->donor->name), $donation->pickupPlan()['date'],
-                        $donation->unit, $donation->offered_quantity, $donation->collected_quantity,
-                        $totals['assigned'], $totals['received'], $totals['pending'], $totals['shortage'], $totals['status'],
-                        $totals['awaiting_dispatch'],
-                    ], escape: '');
-                }
-            });
-            fclose($output);
-        }, 'food-relay-donations.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
-    }
-
     private function lockDonation(Organization $organization, int $id): Donation
     {
         return Donation::visibleTo($organization)->lockForUpdate()->findOrFail($id);
@@ -479,8 +446,4 @@ class DonationController extends Controller
         ]);
     }
 
-    private function csvText(string $value): string
-    {
-        return preg_match('/^[\s\p{C}]*[=+\-@]/u', $value) ? "'".$value : $value;
-    }
 }

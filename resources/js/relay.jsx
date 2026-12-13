@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowDownToLine, ArrowRight, ArrowUpRight, Boxes, CalendarDays, CircleAlert, CircleCheck,
+  ArrowRight, ArrowUpRight, BarChart3, Boxes, CalendarDays, CircleAlert, CircleCheck,
   ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
 import PickupBoard from './PickupBoard';
+import ReportPanel from './ReportPanel';
 import TeamBoard from './TeamBoard';
 import InviteEntry from './InviteEntry';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
@@ -86,7 +87,7 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
     ...(user.role === 'coordinator' ? [
-      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['team', 'Team', Users], ['reports', 'Export', ArrowDownToLine],
+      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['team', 'Team', Users], ['reports', 'Reports', BarChart3],
     ] : []),
   ];
   return (
@@ -207,24 +208,6 @@ function DonationList({ donations, status, setStatus, search, setSearch, onOpen,
   );
 }
 
-function ExportPanel() {
-  const { t } = useLocale();
-  const [from, setFrom] = useState('');
-  return (
-    <section className="donations-panel export-panel">
-      <h2>{t('Download donation records')}</h2>
-      <p>{t('Export quantities, receipt counts and unresolved discrepancies. You can limit the export by pickup date.')}</p>
-      <form action="/api/donations/export" method="get">
-        <div className="form-pair">
-          <Field label="From"><input type="date" name="from" value={from} onChange={(event) => setFrom(event.target.value)} /></Field>
-          <Field label="To"><input type="date" name="to" min={from || undefined} /></Field>
-        </div>
-        <button type="submit" className="button primary"><ArrowDownToLine size={17} aria-hidden="true" /> {t('Download CSV')}</button>
-      </form>
-    </section>
-  );
-}
-
 function selectedDonationId() {
   const value = new URLSearchParams(window.location.search).get('donation');
   const id = Number(value);
@@ -275,7 +258,7 @@ function Workspace({ data, refresh, onLogout }) {
     pickups: ['Pickup planner', 'Check upcoming pickups and confirm dates or time windows with donors.'],
     dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
     team: ['Team', 'Manage organizations, invitations and workspace access.'],
-    reports: ['Export', 'Save your workspace records as a CSV file.'],
+    reports: ['Reports', 'Review quantities, deliveries and open discrepancies for a selected period.'],
   }[view];
 
   useEffect(() => {
@@ -367,7 +350,7 @@ function Workspace({ data, refresh, onLogout }) {
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'reports' ? <ExportPanel /> : view === 'team' ? (
+          {view === 'reports' ? <ReportPanel /> : view === 'team' ? (
             <TeamBoard onPartnersChanged={refresh} />
           ) : view === 'pickups' ? (
             <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
