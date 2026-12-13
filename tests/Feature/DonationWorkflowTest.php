@@ -137,8 +137,11 @@ class DonationWorkflowTest extends TestCase
         $this->assertDatabaseCount('discrepancy_resolutions', 1);
         $this->getJson('/api/workspace')->assertOk()
             ->assertJsonPath('discrepancies.0.resolved_quantity', 1)->assertJsonPath('discrepancies.0.unresolved_quantity', 1);
-        $this->getJson($path)->assertOk()->assertJsonPath('status', 'shortage')->assertJsonPath('shortage', 1)
-            ->assertJsonPath('allocations.1.resolved_at', null)->assertJsonPath('events.0.action', 'resolution_recorded');
+        $detail = $this->getJson($path)->assertOk()->assertJsonPath('status', 'shortage')->assertJsonPath('shortage', 1)
+            ->assertJsonPath('events.0.action', 'resolution_recorded');
+        $delivery = collect($detail->json('allocations'))->firstWhere('id', $second);
+        $this->assertNull($delivery['resolved_at']);
+        $this->assertSame(1, $delivery['unresolved_quantity']);
         $this->getJson('/api/donations/report?from=2026-12-13&to=2026-12-13')->assertOk()
             ->assertJsonPath('units.0.unresolved', 1)->assertJsonPath('units.0.received', 38);
 
@@ -154,11 +157,12 @@ class DonationWorkflowTest extends TestCase
         $this->postJson($secondPath.'/resolve', $returned)->assertOk();
         $this->assertDatabaseCount('discrepancy_resolutions', 2);
         $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'discrepancies');
-        $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('shortage', 0)
-            ->assertJsonPath('received', 38)->assertJsonPath('allocations.1.resolved_quantity', 2)
-            ->assertJsonPath('allocations.1.resolution', null)->assertJsonPath('events.0.action', 'resolved')
-            ->assertJsonPath('allocations.1.resolutions.0.outcome', 'returned')
-            ->assertJsonPath('allocations.1.resolutions.1.outcome', 'damaged')->assertJsonCount(10, 'events');
+        $detail = $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('shortage', 0)
+            ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(10, 'events');
+        $delivery = collect($detail->json('allocations'))->firstWhere('id', $second);
+        $this->assertSame(2, $delivery['resolved_quantity']);
+        $this->assertNull($delivery['resolution']);
+        $this->assertSame(['returned', 'damaged'], array_column($delivery['resolutions'], 'outcome'));
     }
 
     public function test_canceling_an_uncollected_donation_preserves_history_and_removes_it_from_the_pickup_queue(): void
