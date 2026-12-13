@@ -1,0 +1,74 @@
+# Food Relay
+
+Food Relay is an open-source donation tracker for food rescue organizations. It records what a donor offers, what gets collected, how it gets split between receiving sites, and what each site confirms receiving.
+
+## What you can do
+
+| Role | Access |
+| --- | --- |
+| Coordinator | Announce donations, confirm pickups, divide quantities between sites, record receipts, resolve discrepancies, review activity and download a CSV. |
+| Donor | Announce donations for their organization and follow its progress. |
+| Receiving site | See its assigned deliveries and record what arrived. |
+
+Each donation represents one product and one unit. The coordinator can allocate one donation to several sites. A donation closes once all collected units are allocated, every site has submitted a receipt, and any shortage has a recorded outcome.
+
+## Try the demo
+
+The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. Open the donation as the coordinator, choose **Resolve discrepancy**, select **Returned** and save a note. The record closes with 38 crates received and both returned crates accounted for in the history.
+
+### Local setup
+
+You need PHP 8.2+ with PDO PostgreSQL, Composer, Node.js 22+ and PostgreSQL. Create an empty database and a database user that can create its tables, then fill in the database settings in `.env`.
+
+```sh
+git clone https://github.com/walidchy/food-relay.git
+cd food-relay
+composer install
+npm ci
+cp .env.example .env
+php artisan key:generate
+```
+
+On PowerShell, use `Copy-Item .env.example .env`. To seed the demo, set `FOOD_RELAY_DEMO=true` and set `FOOD_RELAY_DEMO_PASSWORD` to a local password of 12 to 72 bytes.
+
+```sh
+php artisan migrate
+php artisan db:seed
+npm run build
+php artisan serve --host=127.0.0.1
+```
+
+Open <http://127.0.0.1:8000>. The sign-in page offers the demo accounts `coordinator@example.test`, `donor@example.test` and `receiver@example.test`. Use your chosen demo password. You can also use `receiver-two@example.test` for Centre Al Amal.
+
+### Docker Compose
+
+Use the same `.env` settings. Generate `APP_KEY` as above, set `DB_PASSWORD`, and configure the optional demo variables.
+
+```sh
+docker compose up --build -d
+docker compose exec app php artisan migrate
+docker compose exec app php artisan db:seed
+```
+
+Open <http://127.0.0.1:8000>. The Compose stack is for local development.
+
+### Start with an empty network
+
+Leave `FOOD_RELAY_DEMO=false` and skip `db:seed`. Use the same `--network` value when provisioning teammates. Run the command separately for coordinators, donors and receiving sites with the corresponding `--role` value. The command prompts for the password.
+
+```sh
+php artisan relay:member coordinator@example.org --name="Network Coordinator" --network="Local Food Network" --organization="Coordination Team" --role=coordinator
+```
+
+## Development
+
+Laravel serves the API and session-authenticated React app on the same origin. PostgreSQL stores donations, allocations and the activity history. The backend checks workspace membership on every donation request. It applies collection, allocation, receipt and resolution updates in transactions and locks the donation before checking quantities. The CSV export includes pickup dates, quantities and current status.
+
+```sh
+npm run build
+php artisan test
+```
+
+Tests default to an isolated in-memory SQLite database. For PostgreSQL verification, set `DB_CONNECTION=pgsql` and point the `DB_*` variables at an **empty, dedicated test database**. The tests manage that database with Laravel's `RefreshDatabase` trait.
+
+Food Relay is licensed under the [MIT License](LICENSE).

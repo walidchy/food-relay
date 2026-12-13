@@ -1,0 +1,190 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ArrowRight, Check, Clock3, X } from 'lucide-react';
+import { actions, displayDate, qty, relayRequest, resolutions } from './relay-data';
+
+export function RelayDialog({ title, onClose, children }) {
+  const titleId = useId();
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="relay-dialog" aria-labelledby={titleId} onCancel={(event) => {
+      event.preventDefault();
+      onClose();
+    }}>
+      <header className="dialog-heading">
+        <h2 id={titleId}>{title}</h2>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close dialog"><X size={20} /></button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
+export function Field({ label, children }) {
+  const id = useId();
+  return <label className="field"><span id={id}>{label}</span>{React.cloneElement(children, { 'aria-labelledby': id })}</label>;
+}
+
+export function ActionForm({ children, path, text, onSaved, idempotent = false, className = '' }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const id = useRef(null);
+  const lastPayload = useRef(null);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    setError('');
+    try {
+      if (idempotent) {
+        const body = JSON.stringify(values);
+        if (lastPayload.current !== body) {
+          id.current = crypto.randomUUID();
+          lastPayload.current = body;
+        }
+        values.request_id = id.current;
+      }
+      const result = await relayRequest(path, { body: values });
+      id.current = null;
+      lastPayload.current = null;
+      form.reset();
+      await onSaved(result);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className={'action-form ' + className}>
+      <fieldset disabled={busy}>{children}</fieldset>
+      {error && <p className="error-note" role="alert">{error}</p>}
+      <button className="button primary" type="submit" disabled={busy}>{busy ? 'Saving…' : text}<ArrowRight aria-hidden="true" size={16} /></button>
+    </form>
+  );
+}
+
+export function NewDonation({ partners, coordinator, onSaved }) {
+  const donors = partners.filter((partner) => partner.kind === 'donor');
+  return (
+    <ActionForm path="/api/donations" text="Announce donation" onSaved={onSaved} idempotent>
+      {coordinator && <Field label="Donor">
+        <select name="donor_id" required defaultValue=""><option value="" disabled>Select a donor</option>
+          {donors.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+        </select>
+      </Field>}
+      <Field label="Product"><input name="product" required maxLength={120} placeholder="e.g. Seasonal vegetables" /></Field>
+      <div className="form-pair">
+        <Field label="Offered quantity"><input name="offered_quantity" type="number" min={1} max={1000000} required /></Field>
+        <Field label="Unit"><select name="unit" defaultValue="crates">
+          <option value="crates">Crates</option><option value="kg">Kilograms</option>
+          <option value="boxes">Boxes</option><option value="items">Items</option>
+        </select></Field>
+      </div>
+      <Field label="Pickup date"><input name="pickup_date" type="date" required /></Field>
+      <Field label="Pickup address"><input name="pickup_address" required maxLength={255} /></Field>
+    </ActionForm>
+  );
+}
+
+function Delivery({ donation, allocation, coordinator, onSaved }) {
+  const { id, receiver, quantity, received_quantity: received, resolution } = allocation;
+  const path = '/api/donations/' + donation.id + '/allocations/' + id;
+  const missing = received == null ? 0 : quantity - received;
+  return (
+    <li className="delivery">
+      <div className="delivery-header">
+        <div><h4>{receiver}</h4><p>{qty(quantity, donation.unit)} allocated</p></div>
+        <span className={'status ' + (missing && !resolution ? 'status-shortage' : received == null ? 'status-in_transit' : 'status-closed')}>
+          {received == null ? 'Awaiting receipt' : resolution ? resolutions[resolution] : missing ? qty(missing, donation.unit) + ' missing' : 'Received'}
+        </span>
+      </div>
+      {received != null && <p className="delivery-note">
+        {qty(received, donation.unit)} received. {allocation.receipt_note}
+      </p>}
+      {allocation.resolution_note && <p className="delivery-note">
+        <strong>{qty(missing, donation.unit)} accounted for.</strong> {allocation.resolution_note}
+      </p>}
+      {received == null && (
+        <details>
+          <summary>Record receipt</summary>
+          <ActionForm path={path + '/receive'} text="Confirm receipt" onSaved={onSaved}>
+            <Field label="Received quantity"><input name="quantity" type="number" min={0} max={quantity} defaultValue={quantity} required /></Field>
+            <Field label="Receipt note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
+          </ActionForm>
+        </details>
+      )}
+      {coordinator && missing > 0 && !resolution && (
+        <details>
+          <summary>Resolve discrepancy</summary>
+          <ActionForm path={path + '/resolve'} text="Save resolution" onSaved={onSaved}>
+            <Field label="Outcome"><select name="resolution" required defaultValue="">
+              <option value="" disabled>Select an outcome</option>
+              {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></Field>
+            <Field label="Resolution note"><textarea name="note" rows={2} maxLength={500} required /></Field>
+          </ActionForm>
+        </details>
+      )}
+    </li>
+  );
+}
+
+export function DonationDetails({ donation, role, partners, onSaved }) {
+  const d = donation;
+  const path = '/api/donations/' + d.id;
+  const coordinator = role === 'coordinator';
+  const receivers = partners.filter((partner) => partner.kind === 'receiver');
+  return (
+    <div className="donation-detail">
+      <p className="detail-subtitle">{d.donor} <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</p>
+      {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
+      <dl className="quantity-grid">
+        {role !== 'receiver' && <div><dt>Offered</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
+        {role !== 'receiver' && <div><dt>Collected</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
+        {d.unassigned > 0 && <div><dt>Unallocated</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}
+        <div><dt>Allocated</dt><dd>{qty(d.assigned, d.unit)}</dd></div>
+        <div><dt>Received</dt><dd>{qty(d.received, d.unit)}</dd></div>
+      </dl>
+      {d.shortage > 0 && <p className="discrepancy-note">{qty(d.shortage, d.unit)} remain unresolved.</p>}
+      {coordinator && d.collected_quantity == null && (
+        <section className="detail-section"><h3>Confirm collection</h3>
+          <ActionForm path={path + '/collect'} text="Confirm collection" onSaved={onSaved}>
+            <Field label="Collected quantity"><input name="quantity" type="number" min={1} max={1000000} defaultValue={d.offered_quantity} required /></Field>
+          </ActionForm>
+        </section>
+      )}
+      {coordinator && d.unassigned > 0 && (
+        <section className="detail-section"><h3>Allocate a delivery</h3>
+          <ActionForm path={path + '/allocations'} text="Allocate delivery" onSaved={onSaved} idempotent>
+            <Field label="Receiving site"><select name="receiver_id" required defaultValue="">
+              <option value="" disabled>Select a site</option>
+              {receivers.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+            </select></Field>
+            <Field label="Allocation quantity"><input name="quantity" type="number" min={1} max={d.unassigned} required /></Field>
+          </ActionForm>
+        </section>
+      )}
+      {d.allocations?.length > 0 && <section className="detail-section">
+        <h3>Deliveries</h3>
+        <ul className="deliveries">{d.allocations.map((allocation) => (
+          <Delivery key={allocation.id} allocation={allocation} donation={d} coordinator={coordinator} onSaved={onSaved} />
+        ))}</ul>
+      </section>}
+      {d.events.length > 0 && <section className="detail-section">
+        <h3>Activity history</h3>
+        <ol className="history">{d.events.map((event, index) => <li key={event.id}>
+          {index === 0 ? <Check aria-hidden="true" size={17} /> : <Clock3 aria-hidden="true" size={17} />}
+          <div><strong>{actions[event.action]}{event.quantity == null ? '' : ' · ' + qty(event.quantity, d.unit)}</strong>
+            <p>{event.name} <span aria-hidden="true">·</span> {displayDate(event.created_at, true)}</p></div>
+        </li>)}</ol>
+      </section>}
+    </div>
+  );
+}
