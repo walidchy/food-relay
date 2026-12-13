@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Allocation;
+use App\Models\DiscrepancyResolution;
 use App\Models\Donation;
 use App\Models\Organization;
 use Illuminate\Database\Eloquent\Collection;
@@ -34,6 +35,7 @@ class DonationController extends Controller
             'partners' => $partners,
             'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),
             'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations) : [],
+            'discrepancies' => $organization->kind === 'coordinator' ? $this->discrepancyQueue($donations) : [],
             'pickup_timezone' => config('relay.pickup_timezone'),
             'pickup_today' => $clock->toDateString(),
             'pickups' => $organization->kind === 'coordinator' ? $this->pickupQueue($donations, $clock) : [],
@@ -44,6 +46,9 @@ class DonationController extends Controller
     {
         $organization = $this->organization($request);
         $donation = Donation::visibleTo($organization)->with(['donor', 'allocations.receiver'])->findOrFail($id);
+        if ($organization->kind !== 'donor') {
+            $donation->loadMissing('allocations.resolutions');
+        }
         $events = [];
         if ($organization->kind === 'coordinator') {
             $events = DB::table('donation_events as events')
@@ -328,29 +333,67 @@ class DonationController extends Controller
         $data = $request->validate([
             'resolution' => ['required', Rule::in(['returned', 'damaged', 'other'])],
             'note' => ['required', 'string', 'max:500'],
+            'quantity' => ['required_with:request_id', 'integer', 'between:1,1000000'],
+            'request_id' => ['required_with:quantity', 'uuid'],
         ]);
 
         DB::transaction(function () use ($request, $id, $allocationId, $organization, $data) {
             $donation = $this->lockDonation($organization, $id);
             $allocation = $donation->allocations()->active()->findOrFail($allocationId);
+            $requestId = isset($data['request_id']) ? strtolower($data['request_id']) : null;
+            if ($requestId !== null) {
+                $saved = $allocation->resolutions()->where('request_id', $requestId)->first();
+                if ($saved !== null) {
+                    abort_unless(
+                        $saved->quantity === (int) $data['quantity'] && $saved->outcome === $data['resolution']
+                            && $saved->note === $data['note'],
+                        409,
+                        __('relay.resolution_conflict'),
+                    );
+
+                    return;
+                }
+            }
+
             if ($allocation->resolved_at !== null) {
+                $legacy = $requestId === null
+                    ? $allocation->resolutions()->whereNull('request_id')->first()
+                    : null;
                 abort_unless(
-                    $allocation->resolution === $data['resolution'] && $allocation->resolution_note === $data['note'],
+                    $requestId === null && ($legacy?->outcome ?? $allocation->resolution) === $data['resolution']
+                        && ($legacy?->note ?? $allocation->resolution_note) === $data['note'],
                     409,
                     __('relay.already_resolved'),
                 );
 
                 return;
             }
-            abort_if(
-                $allocation->received_quantity === null || $allocation->received_quantity === $allocation->quantity,
-                409,
-                __('relay.no_shortage'),
-            );
+            $remaining = $allocation->unresolvedQuantity();
+            abort_if($remaining === 0, 409, __('relay.no_shortage'));
+            $quantity = (int) ($data['quantity'] ?? $remaining);
+            if ($quantity > $remaining) {
+                throw ValidationException::withMessages(['quantity' => __('relay.resolution_limit', ['remaining' => $remaining])]);
+            }
 
-            $allocation->update(['resolution' => $data['resolution'], 'resolution_note' => $data['note'], 'resolved_at' => now()]);
-            $this->record($request, $donation, 'resolved', $data + [
-                'quantity' => $allocation->quantity - $allocation->received_quantity,
+            $entry = $allocation->resolutions()->create([
+                'user_id' => $request->user()->id,
+                'request_id' => $requestId,
+                'quantity' => $quantity,
+                'outcome' => $data['resolution'],
+                'note' => $data['note'],
+            ]);
+            $closed = $quantity === $remaining;
+            $updates = ['resolved_quantity' => $allocation->resolved_quantity + $quantity];
+            if ($closed) {
+                $updates['resolved_at'] = $entry->created_at;
+                if ($allocation->resolved_quantity === 0) {
+                    $updates['resolution'] = $entry->outcome;
+                    $updates['resolution_note'] = $entry->note;
+                }
+            }
+            $allocation->update($updates);
+            $this->record($request, $donation, $closed ? 'resolved' : 'resolution_recorded', [
+                'quantity' => $quantity, 'resolution' => $entry->outcome, 'note' => $entry->note,
             ], $allocation);
         }, 3);
 
@@ -388,9 +431,16 @@ class DonationController extends Controller
         if ($detail && $organization->kind !== 'donor') {
             $result['allocations'] = $allocations->values()->map(fn (Allocation $item) => $item->only([
                 'id', 'receiver_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
-                'resolution', 'resolution_note', 'resolved_at', 'dispatched_at', 'dispatch_note',
+                'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity', 'dispatched_at', 'dispatch_note',
                 'cancelled_at', 'cancellation_note',
-            ]) + ['receiver' => $item->receiver->name, 'awaiting_dispatch' => $item->awaitingDispatch()]);
+            ]) + [
+                'receiver' => $item->receiver->name,
+                'awaiting_dispatch' => $item->awaitingDispatch(),
+                'unresolved_quantity' => $item->unresolvedQuantity(),
+                'resolutions' => $item->resolutions->map(fn (DiscrepancyResolution $entry) => $entry->only([
+                    'id', 'quantity', 'outcome', 'note', 'created_at',
+                ])),
+            ]);
         }
 
         return $result + $totals;
@@ -432,6 +482,24 @@ class DonationController extends Controller
                 'awaiting_dispatch' => $item->awaitingDispatch(),
                 'dispatched_at' => $item->dispatched_at,
             ]))->values()->all();
+    }
+
+    private function discrepancyQueue(Collection $donations): array
+    {
+        return $donations->flatMap(fn (Donation $donation) => $donation->allocations
+            ->filter(fn (Allocation $item) => $item->unresolvedQuantity() > 0)
+            ->map(fn (Allocation $item) => [
+                'id' => $item->id,
+                'donation_id' => $donation->id,
+                'product' => $donation->product,
+                'receiver' => $item->receiver->name,
+                'unit' => $donation->unit,
+                'quantity' => $item->quantity,
+                'received_quantity' => $item->received_quantity,
+                'received_at' => $item->received_at,
+                'resolved_quantity' => $item->resolved_quantity,
+                'unresolved_quantity' => $item->unresolvedQuantity(),
+            ]))->sortBy([['received_at', 'asc'], ['id', 'asc']])->values()->all();
     }
 
     private function record(Request $request, Donation $donation, string $action, array $details, ?Allocation $allocation = null): void

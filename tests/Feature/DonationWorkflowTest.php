@@ -97,6 +97,70 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
     }
 
+    public function test_discrepancy_queue_tracks_partial_resolutions_and_keeps_each_outcome(): void
+    {
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $first = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 25))->assertCreated()->json('id');
+        $second = $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 15))->assertCreated()->json('id');
+        $firstPath = $path."/allocations/{$first}";
+        $secondPath = $path."/allocations/{$second}";
+        $this->postJson($firstPath.'/dispatch')->assertOk();
+        $this->postJson($secondPath.'/dispatch')->assertOk();
+        $this->actingAs($this->firstSite)->postJson($firstPath.'/receive', ['quantity' => 25])->assertOk();
+        $this->actingAs($this->secondSite)->postJson($secondPath.'/receive', ['quantity' => 13])->assertOk();
+
+        $returned = ['resolution' => 'returned', 'note' => 'One crate went back to the donor.', 'quantity' => 1];
+        $damaged = [
+            'resolution' => 'damaged', 'note' => 'One crate was damaged during transport.',
+            'quantity' => 1, 'request_id' => Str::uuid()->toString(),
+        ];
+        $this->postJson($secondPath.'/resolve', $damaged)->assertForbidden();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'discrepancies');
+
+        $otherNetwork = DB::table('networks')->insertGetId(['name' => 'Other network']);
+        $this->actingAs($this->member($otherNetwork, 'Other coordinator', 'coordinator'))
+            ->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'discrepancies');
+        $this->postJson($secondPath.'/resolve', $damaged)->assertNotFound();
+
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()
+            ->assertJsonCount(1, 'discrepancies')->assertJsonPath('discrepancies.0.id', $second)
+            ->assertJsonPath('discrepancies.0.donation_id', $id)->assertJsonPath('discrepancies.0.unresolved_quantity', 2);
+        $this->postJson($secondPath.'/resolve', $returned)->assertUnprocessable()->assertJsonValidationErrors('request_id');
+        $returned['request_id'] = Str::uuid()->toString();
+        $this->postJson($secondPath.'/resolve', $returned)->assertOk();
+        $this->postJson($secondPath.'/resolve', $returned)->assertOk();
+        $this->postJson($secondPath.'/resolve', ['quantity' => 2] + $returned)->assertConflict();
+        $this->postJson($secondPath.'/resolve', ['quantity' => 2] + $damaged)
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->assertDatabaseCount('discrepancy_resolutions', 1);
+        $this->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('discrepancies.0.resolved_quantity', 1)->assertJsonPath('discrepancies.0.unresolved_quantity', 1);
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'shortage')->assertJsonPath('shortage', 1)
+            ->assertJsonPath('allocations.1.resolved_at', null)->assertJsonPath('events.0.action', 'resolution_recorded');
+        $this->getJson('/api/donations/report?from=2026-12-13&to=2026-12-13')->assertOk()
+            ->assertJsonPath('units.0.unresolved', 1)->assertJsonPath('units.0.received', 38);
+
+        $this->actingAs($this->donor)->getJson($path)->assertOk()->assertJsonPath('shortage', 1)->assertJsonMissingPath('allocations');
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()->assertJsonCount(0, 'allocations.0.resolutions');
+        $this->actingAs($this->secondSite)->getJson($path)->assertOk()->assertJsonCount(1, 'allocations')
+            ->assertJsonPath('allocations.0.resolutions.0.note', $returned['note']);
+        $this->getJson('/api/notifications')->assertOk()
+            ->assertJsonPath('notifications.0.action', 'resolution_recorded')->assertJsonPath('notifications.0.quantity', 1);
+
+        $this->actingAs($this->coordinator)->postJson($secondPath.'/resolve', $damaged)->assertOk();
+        $this->postJson($secondPath.'/resolve', $damaged)->assertOk();
+        $this->postJson($secondPath.'/resolve', $returned)->assertOk();
+        $this->assertDatabaseCount('discrepancy_resolutions', 2);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'discrepancies');
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('shortage', 0)
+            ->assertJsonPath('received', 38)->assertJsonPath('allocations.1.resolved_quantity', 2)
+            ->assertJsonPath('allocations.1.resolution', null)->assertJsonPath('events.0.action', 'resolved')
+            ->assertJsonPath('allocations.1.resolutions.0.outcome', 'returned')
+            ->assertJsonPath('allocations.1.resolutions.1.outcome', 'damaged')->assertJsonCount(10, 'events');
+    }
+
     public function test_canceling_an_uncollected_donation_preserves_history_and_removes_it_from_the_pickup_queue(): void
     {
         $this->actingAs($this->donor);

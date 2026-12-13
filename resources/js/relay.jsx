@@ -7,6 +7,7 @@ import {
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
+import DiscrepancyBoard from './DiscrepancyBoard';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
@@ -89,7 +90,8 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
     ...(user.role === 'coordinator' ? [
-      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['team', 'Team', Users], ['reports', 'Reports', BarChart3],
+      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck],
+      ['discrepancies', 'Discrepancies', CircleAlert], ['team', 'Team', Users], ['reports', 'Reports', BarChart3],
     ] : []),
   ];
   return (
@@ -116,18 +118,18 @@ function Status({ type }) {
   return <span className={'status status-' + type}>{t(statuses[type])}</span>;
 }
 
-function Overview({ donations, filter, dispatchCount, onDispatch, onPickups }) {
+function Overview({ donations, filter, dispatchCount, discrepancyCount, onDispatch, onPickups, onDiscrepancies }) {
   const { number: formatNumber, t } = useLocale();
   const stats = [
     { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
     { label: 'Awaiting collection', number: donations.filter((d) => d.status === 'announced').length, icon: CalendarDays, key: 'announced', tone: 'blue' },
     { label: 'Awaiting receipt', number: donations.filter((d) => d.pending > 0).length, icon: CircleCheck, key: 'pending', tone: 'purple' },
-    { label: 'Open discrepancies', number: donations.filter((d) => d.shortage > 0).length, icon: CircleAlert, key: 'shortage', tone: 'amber' },
+    { label: 'Open discrepancies', number: discrepancyCount ?? donations.filter((d) => d.shortage > 0).length, icon: CircleAlert, key: 'shortage', tone: 'amber' },
   ];
   if (dispatchCount != null) {
     stats.splice(2, 0, { label: 'Deliveries to dispatch', number: dispatchCount, icon: Truck, key: 'dispatch', tone: 'mint' });
   }
-  const actions = { dispatch: onDispatch, announced: onPickups };
+  const actions = { dispatch: onDispatch, announced: onPickups, shortage: onDiscrepancies };
   return <section aria-label={t('Donation totals')} className="metrics">
     {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric"
       onClick={actions[key] ?? (() => filter(key))}>
@@ -243,7 +245,10 @@ function CopyDonationLink({ id }) {
 
 function Workspace({ data, refresh, onLogout }) {
   const { t, number } = useLocale();
-  const { user, network, partners, donations, dispatches, pickups, pickup_today: pickupToday, pickup_timezone: pickupTimezone } = data;
+  const {
+    user, network, partners, donations, dispatches, discrepancies, pickups,
+    pickup_today: pickupToday, pickup_timezone: pickupTimezone,
+  } = data;
   const [view, setView] = useState('overview');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
@@ -260,6 +265,7 @@ function Workspace({ data, refresh, onLogout }) {
     donations: ['Donations', 'Find donations and open their delivery records.'],
     pickups: ['Pickup planner', 'Check upcoming pickups and confirm dates or time windows with donors.'],
     dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
+    discrepancies: ['Discrepancy queue', 'Review deliveries with shortages and record what happened to the missing quantity.'],
     team: ['Team', 'Manage organizations, invitations and workspace access.'],
     reports: ['Reports', 'Review quantities, deliveries and open discrepancies for a selected period.'],
     inbox: ['Notifications', 'Pickup, dispatch and receipt updates for your workspace.'],
@@ -370,11 +376,15 @@ function Workspace({ data, refresh, onLogout }) {
             <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
           ) : view === 'dispatch' ? (
             <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
+          ) : view === 'discrepancies' ? (
+            <DiscrepancyBoard deliveries={discrepancies} onOpen={open} onResolved={reload} onRefresh={refresh} />
           ) : <>
             {view === 'overview' && <Overview donations={donations}
               filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }}
               dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
-              onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined} />}
+              discrepancyCount={coordinator ? discrepancies.length : null}
+              onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined}
+              onDiscrepancies={coordinator ? () => navigate('discrepancies') : undefined} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}

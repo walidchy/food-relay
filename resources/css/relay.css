@@ -270,6 +270,11 @@ tbody tr:hover { background: #f8fbf8; }
 .delivery-header { display: flex; justify-content: space-between; align-items: start; gap: .45rem; flex-wrap: wrap; }
 .delivery-header p, .delivery-note { margin-top: .22rem; font-size: .85rem; }
 .delivery details { margin-top: .5rem; }
+.resolution-history { margin-top: .5rem; }
+.resolution-history ul { display: grid; gap: .35rem; padding: 0; list-style: none; }
+.resolution-history li { padding: .45rem .55rem; border-left: 2px solid var(--border); }
+.resolution-history li span { margin-inline-start: .45rem; color: var(--muted); }
+.resolution-history li p { margin-top: .2rem; white-space: pre-wrap; }
 .delivery summary, .dispatch-action summary { color: #155c40; font-weight: 700; cursor: pointer; min-height: 44px; padding: .58rem 0; }
 .dispatch-controls { padding: .85rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; }
 .dispatch-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }

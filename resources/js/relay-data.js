@@ -20,6 +20,7 @@ export const actions = {
   cancelled: 'Delivery canceled',
   donation_cancelled: 'Donation canceled',
   received: 'Receipt recorded',
+  resolution_recorded: 'Discrepancy partially resolved',
   resolved: 'Discrepancy resolved',
 };
 

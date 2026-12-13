@@ -29,6 +29,8 @@ return [
     'pickup_past' => 'Choose a pickup date of today or later.',
     'pickup_window_passed' => 'Choose a time window that ends in the future.',
     'already_resolved' => 'This discrepancy has already been resolved.',
+    'resolution_conflict' => 'This request was already used for a different resolution.',
+    'resolution_limit' => 'At most :remaining can still be resolved for this delivery.',
     'no_shortage' => 'This delivery has no recorded shortage.',
     'units' => [
         'crates' => 'crate|crates',

@@ -29,6 +29,8 @@ return [
     'pickup_past' => 'Choisissez une date de collecte à partir d’aujourd’hui.',
     'pickup_window_passed' => 'Choisissez un créneau dont l’heure de fin est à venir.',
     'already_resolved' => 'Cet écart a déjà été réglé.',
+    'resolution_conflict' => 'Cette demande correspond déjà à une autre régularisation.',
+    'resolution_limit' => 'Il reste au maximum :remaining à régulariser pour cette livraison.',
     'no_shortage' => 'Aucun écart n’a été enregistré pour cette livraison.',
     'units' => [
         'crates' => 'caisse|caisses',

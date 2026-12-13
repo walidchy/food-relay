@@ -5,12 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Allocation extends Model
 {
     protected $fillable = [
         'receiver_id', 'request_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
-        'resolution', 'resolution_note', 'resolved_at',
+        'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity',
         'dispatch_required', 'dispatched_at', 'dispatch_note', 'cancelled_at', 'cancellation_note',
     ];
 
@@ -22,6 +23,7 @@ class Allocation extends Model
             'received_quantity' => 'integer',
             'received_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'resolved_quantity' => 'integer',
             'dispatch_required' => 'boolean',
             'dispatched_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -31,6 +33,11 @@ class Allocation extends Model
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'receiver_id');
+    }
+
+    public function resolutions(): HasMany
+    {
+        return $this->hasMany(DiscrepancyResolution::class)->orderBy('id');
     }
 
     public function scopeActive(Builder $query): Builder
@@ -47,7 +54,7 @@ class Allocation extends Model
     public function unresolvedQuantity(): int
     {
         return $this->received_quantity !== null && $this->resolved_at === null && $this->cancelled_at === null
-            ? $this->quantity - $this->received_quantity
+            ? $this->quantity - $this->received_quantity - $this->resolved_quantity
             : 0;
     }
 }

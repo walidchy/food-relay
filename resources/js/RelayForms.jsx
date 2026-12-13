@@ -108,18 +108,36 @@ export function DispatchControl({ path, onSaved }) {
   </details>;
 }
 
+export function ResolveDiscrepancy({ path, remaining, onSaved }) {
+  const { t } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t('Resolve discrepancy')}</summary>
+    <ActionForm key={remaining} path={path + '/resolve'} text="Save resolution" onSaved={onSaved} idempotent>
+      <div className="form-pair">
+        <Field label="Quantity to resolve">
+          <input name="quantity" type="number" min={1} max={remaining} defaultValue={remaining} required />
+        </Field>
+        <Field label="Outcome"><select name="resolution" required defaultValue="">
+          <option value="" disabled>{t('Select an outcome')}</option>
+          {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+        </select></Field>
+      </div>
+      <Field label="Resolution note"><textarea name="note" rows={2} maxLength={500} required /></Field>
+    </ActionForm>
+  </details>;
+}
+
 function Delivery({ donation, allocation, coordinator, onSaved }) {
   const { t, qty, displayDate } = useLocale();
-  const { id, receiver, quantity, received_quantity: received, resolution } = allocation;
+  const { id, receiver, quantity, received_quantity: received, unresolved_quantity: remaining, resolutions: entries } = allocation;
   const path = '/api/donations/' + donation.id + '/allocations/' + id;
-  const missing = received == null ? 0 : quantity - received;
   const cancelled = allocation.cancelled_at != null;
   const awaitingDispatch = allocation.awaiting_dispatch;
-  const status = cancelled ? 'cancelled' : missing && !resolution ? 'shortage'
+  const status = cancelled ? 'cancelled' : remaining > 0 ? 'shortage'
     : awaitingDispatch ? 'ready_dispatch' : received == null ? 'in_transit' : 'closed';
   const statusLabels = {
     cancelled: 'Canceled', ready_dispatch: 'Awaiting dispatch', in_transit: 'Awaiting receipt',
-    closed: resolution ? resolutions[resolution] : 'Received',
+    closed: allocation.resolved_at ? 'Discrepancy resolved' : 'Received',
   };
   return (
     <li className="delivery">
@@ -127,7 +145,7 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
         <div><h4>{receiver}</h4><p>{t('{quantity} allocated', { quantity: qty(quantity, donation.unit) })}</p></div>
         <span className={'status status-' + status}>
           {status === 'shortage'
-            ? t('{quantity} missing', { quantity: qty(missing, donation.unit) })
+            ? t('{quantity} to resolve', { quantity: qty(remaining, donation.unit) })
             : t(statusLabels[status])}
         </span>
       </div>
@@ -148,9 +166,18 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
       {received != null && <p className="delivery-note">
         {t('{quantity} received.', { quantity: qty(received, donation.unit) })} {allocation.receipt_note}
       </p>}
-      {allocation.resolution_note && <p className="delivery-note">
-        <strong>{t('{quantity} accounted for.', { quantity: qty(missing, donation.unit) })}</strong> {allocation.resolution_note}
-      </p>}
+      {allocation.resolved_quantity > 0 && <div className="resolution-history">
+        <p className="delivery-note"><strong>
+          {t('{quantity} accounted for.', { quantity: qty(allocation.resolved_quantity, donation.unit) })}
+        </strong></p>
+        {entries.length > 0 ? <ul>
+          {entries.map((entry) => <li key={entry.id} className="delivery-note">
+            <strong>{qty(entry.quantity, donation.unit)} · {t(resolutions[entry.outcome])}</strong>
+            <span>{displayDate(entry.created_at, true)}</span>
+            <p>{entry.note}</p>
+          </li>)}
+        </ul> : <p className="delivery-note">{t(resolutions[allocation.resolution])} · {allocation.resolution_note}</p>}
+      </div>}
       {received == null && !awaitingDispatch && !cancelled && (
         <details>
           <summary>{t('Record receipt')}</summary>
@@ -160,18 +187,7 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
           </ActionForm>
         </details>
       )}
-      {coordinator && missing > 0 && !resolution && (
-        <details>
-          <summary>{t('Resolve discrepancy')}</summary>
-          <ActionForm path={path + '/resolve'} text="Save resolution" onSaved={onSaved}>
-            <Field label="Outcome"><select name="resolution" required defaultValue="">
-              <option value="" disabled>{t('Select an outcome')}</option>
-              {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-            </select></Field>
-            <Field label="Resolution note"><textarea name="note" rows={2} maxLength={500} required /></Field>
-          </ActionForm>
-        </details>
-      )}
+      {coordinator && remaining > 0 && <ResolveDiscrepancy path={path} remaining={remaining} onSaved={onSaved} />}
     </li>
   );
 }

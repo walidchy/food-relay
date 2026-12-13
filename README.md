@@ -10,11 +10,13 @@ Food Relay is an open-source donation tracker for food rescue organizations. It 
 | Donor | Announce donations for their organization and follow its progress. |
 | Receiving site | See its assigned deliveries and record what arrived. |
 
-Each donation represents one product and one unit. The coordinator can allocate one donation to several sites. A donation closes once all collected units are allocated, every site has submitted a receipt, and any shortage has a recorded outcome.
+Each donation represents one product and one unit. The coordinator can allocate one donation to several sites. A donation closes once all collected units are allocated, every site has submitted a receipt, and the full quantity of any shortage has been accounted for.
 
 Open **Pickups** to review today’s, upcoming and overdue collections. In a donation record, the coordinator can confirm the requested date or set a new date and optional time window. The donor sees the confirmed schedule. The workspace uses `Africa/Casablanca` by default. Set `FOOD_RELAY_PICKUP_TIMEZONE` to change it for your installation.
 
 Open **Dispatch** to see deliveries awaiting departure or receipt. Confirm the departure with an optional handoff note for the receiving site. If an allocation goes to the wrong site, cancel it before departure and allocate that quantity again. The donation history records both actions.
+
+Open **Discrepancies** to see deliveries with shortages, oldest receipts first. Record all or part of the remaining quantity as returned, damaged or other, with a note for each entry. The delivery stays in the queue until the shortage is fully accounted for. The donation record shows each entry, and reports reflect the remaining quantity.
 
 In **Team**, coordinators can add donor and receiving organizations, generate invitation links and manage member access. Invitation links expire after 48 hours and are consumed when the account is created. The coordinator copies the link and shares it with the person invited. Suspending a member invalidates their sessions.
 
@@ -28,7 +30,7 @@ Choose English or French on the sign-in page or in the workspace. Search by prod
 
 ## Try the demo
 
-The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. Open the donation as the coordinator, choose **Resolve discrepancy**, select **Returned** and save a note. The record closes with 38 crates received and both returned crates accounted for in the history.
+The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. As the coordinator, open **Discrepancies** and record one crate as **Returned** with a note. Record the final crate as **Damaged** with another note. The donation closes with 38 crates received and both outcomes in its history.
 
 For a pickup exercise, open **Apples** from **Pickups**, choose a date and a time window, then sign in as `donor@example.test` to see the confirmed schedule.
 
