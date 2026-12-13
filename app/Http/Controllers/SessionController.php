@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\RequireCurrentAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,11 +17,12 @@ class SessionController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials + ['disabled_at' => null])) {
             throw ValidationException::withMessages(['email' => __('relay.invalid_credentials')]);
         }
 
         $request->session()->regenerate();
+        $request->session()->put(RequireCurrentAccess::SESSION_KEY, $request->user()->access_version);
 
         return response()->json(['csrf' => $request->session()->token()]);
     }

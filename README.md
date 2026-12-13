@@ -6,7 +6,7 @@ Food Relay is an open-source donation tracker for food rescue organizations. It 
 
 | Role | Access |
 | --- | --- |
-| Coordinator | Announce donations, schedule and confirm pickups, divide quantities between sites, confirm departures, record receipts, resolve discrepancies, review activity and download a CSV. |
+| Coordinator | Set up partners and members, announce donations, schedule and confirm pickups, divide quantities between sites, confirm departures, record receipts, resolve discrepancies, review activity and download a CSV. |
 | Donor | Announce donations for their organization and follow its progress. |
 | Receiving site | See its assigned deliveries and record what arrived. |
 
@@ -15,6 +15,10 @@ Each donation represents one product and one unit. The coordinator can allocate 
 Open **Pickups** to review today’s, upcoming and overdue collections. In a donation record, the coordinator can confirm the requested date or set a new date and optional time window. The donor sees the confirmed schedule. The workspace uses `Africa/Casablanca` by default. Set `FOOD_RELAY_PICKUP_TIMEZONE` to change it for your installation.
 
 Open **Dispatch** to see deliveries awaiting departure or receipt. Confirm the departure with an optional handoff note for the receiving site. If an allocation goes to the wrong site, cancel it before departure and allocate that quantity again. The donation history records both actions.
+
+In **Team**, coordinators can add donor and receiving organizations, generate invitation links and manage member access. Invitation links expire after 48 hours and are consumed when the account is created. The coordinator copies the link and shares it with the person invited. Suspending a member invalidates their sessions.
+
+A donor or coordinator can cancel a donation before collection and record a reason. Canceled donations remain in the history and CSV and leave the pickup agenda.
 
 Choose English or French on the sign-in page or in the workspace. Search by product, donor or reference (for example, `FR-0004`). Use **Copy donation link** in a donation record to share it with a teammate who has access.
 
@@ -64,11 +68,15 @@ Open <http://127.0.0.1:8000>. The Compose stack is for local development.
 
 ### Start with an empty network
 
-Leave `FOOD_RELAY_DEMO=false` and skip `db:seed`. Use the same `--network` value when provisioning teammates. Run the command separately for coordinators, donors and receiving sites with the corresponding `--role` value. The command prompts for the password.
+Leave `FOOD_RELAY_DEMO=false` and skip `db:seed`. Create the first coordinator account on the application host. The command prompts for the password.
 
 ```sh
 php artisan relay:member coordinator@example.org --name="Network Coordinator" --network="Local Food Network" --organization="Coordination Team" --role=coordinator
 ```
+
+Sign in with that account and use **Team** to add partners and invite members. An operator with host access can recover a password with `php artisan relay:password member@example.org`. The command prompts for the password and invalidates the member’s previous sessions.
+
+For a hosted pilot, configure the application with `APP_ENV=production`, `APP_DEBUG=false`, an HTTPS `APP_URL`, `SESSION_SECURE_COOKIE=true` and a dedicated PostgreSQL database. Serve Laravel from the `public/` directory and run the migrations before opening access to users. [Laravel deployment guide](https://laravel.com/docs/12.x/deployment)
 
 ## Development
 
@@ -80,5 +88,7 @@ php artisan test
 ```
 
 Tests default to an isolated in-memory SQLite database. For PostgreSQL verification, set `DB_CONNECTION=pgsql` and point the `DB_*` variables at an **empty, dedicated test database**. The tests manage that database with Laravel's `RefreshDatabase` trait.
+
+GitHub Actions builds the frontend, runs the tests on both databases and starts the Docker Compose stack to check migration and HTTP startup.
 
 Food Relay is licensed under the [MIT License](LICENSE).

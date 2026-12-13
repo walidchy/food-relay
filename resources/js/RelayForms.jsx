@@ -213,7 +213,8 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
     <div className="donation-detail">
       <p className="detail-subtitle">{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
       {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
-      {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null}
+      {d.cancelled_at && <p className="cancellation-notice">{t('Donation canceled')} · {d.cancellation_note}</p>}
+      {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null && !d.cancelled_at}
         today={pickupToday} timezone={pickupTimezone} onSaved={onSaved} />}
       <dl className="quantity-grid">
         {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
@@ -223,7 +224,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
         <div><dt>{t('Received')}</dt><dd>{qty(d.received, d.unit)}</dd></div>
       </dl>
       {d.shortage > 0 && <p className="discrepancy-note">{t('{quantity} remain unresolved.', { quantity: qty(d.shortage, d.unit) })}</p>}
-      {coordinator && d.collected_quantity == null && (
+      {coordinator && d.collected_quantity == null && !d.cancelled_at && (
         <section className="detail-section"><h3>{t('Confirm collection')}</h3>
           <ActionForm path={path + '/collect'} text="Confirm collection" onSaved={onSaved}>
             <Field label="Collected quantity"><input name="quantity" type="number" min={1} max={1000000} defaultValue={d.offered_quantity} required /></Field>
@@ -241,6 +242,13 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
           </ActionForm>
         </section>
       )}
+      {role !== 'receiver' && d.collected_quantity == null && !d.cancelled_at && <details className="detail-section dispatch-action">
+        <summary>{t('Cancel donation')}</summary>
+        <p className="delivery-note">{t('Canceling removes this donation from the pickup agenda.')}</p>
+        <ActionForm path={path + '/cancel'} text="Cancel donation" onSaved={onSaved}>
+          <Field label="Cancellation reason"><textarea name="note" rows={2} maxLength={500} required /></Field>
+        </ActionForm>
+      </details>}
       {d.allocations?.length > 0 && <section className="detail-section">
         <h3>{t('Deliveries')}</h3>
         <ul className="deliveries">{d.allocations.map((allocation) => (

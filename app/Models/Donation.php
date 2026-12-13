@@ -13,6 +13,7 @@ class Donation extends Model
         'network_id', 'donor_id', 'request_id', 'product', 'unit', 'offered_quantity', 'collected_quantity',
         'pickup_address', 'pickup_date', 'collected_at',
         'scheduled_pickup_date', 'pickup_window_start', 'pickup_window_end', 'pickup_schedule_version',
+        'cancelled_at', 'cancellation_note',
     ];
 
     protected function casts(): array
@@ -23,6 +24,7 @@ class Donation extends Model
             'collected_quantity' => 'integer',
             'collected_at' => 'datetime',
             'pickup_schedule_version' => 'integer',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -77,6 +79,7 @@ class Donation extends Model
             ->sum(fn (Allocation $allocation) => $allocation->quantity - $allocation->received_quantity);
 
         $status = match (true) {
+            $this->cancelled_at !== null => 'cancelled',
             $this->collected_quantity === null => 'announced',
             $shortage > 0 => 'shortage',
             $unassigned > 0 => 'ready',

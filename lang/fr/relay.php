@@ -2,6 +2,16 @@
 
 return [
     'invalid_credentials' => 'L’adresse e-mail ou le mot de passe est incorrect.',
+    'session_access_changed' => 'L’accès à l’espace a changé. Reconnectez-vous.',
+    'partner_name_taken' => 'Une organisation porte déjà ce nom avec un autre rôle.',
+    'email_in_use' => 'Cette adresse e-mail appartient déjà à un compte.',
+    'invitation_exists' => 'Une invitation est déjà active pour cette adresse. Révoquez-la pour créer un nouveau lien.',
+    'invitation_unavailable' => 'Cette invitation n’est plus disponible.',
+    'invitation_sign_out' => 'Déconnectez-vous de votre compte avant d’accepter cette invitation.',
+    'change_own_access' => 'Utilisez un autre compte coordinateur pour modifier votre accès.',
+    'password_bytes' => 'Le mot de passe est trop long pour les caractères utilisés.',
+    'donation_already_cancelled' => 'Ce don a déjà été annulé.',
+    'donation_cancel_after_collection' => 'Seuls les dons en attente de collecte peuvent être annulés.',
     'donation_conflict' => 'Cette demande a déjà créé un autre don.',
     'already_collected' => 'La collecte a déjà été confirmée.',
     'allocation_conflict' => 'Cette demande a déjà créé une autre attribution.',

@@ -8,6 +8,7 @@ export const statuses = {
   in_transit: 'Awaiting receipt',
   shortage: 'Discrepancy',
   closed: 'Closed',
+  cancelled: 'Donation canceled',
 };
 
 export const actions = {
@@ -17,16 +18,19 @@ export const actions = {
   allocated: 'Delivery allocated',
   dispatched: 'Departure confirmed',
   cancelled: 'Delivery canceled',
+  donation_cancelled: 'Donation canceled',
   received: 'Receipt recorded',
   resolved: 'Discrepancy resolved',
 };
 
 export const resolutions = { returned: 'Returned', damaged: 'Damaged', other: 'Other' };
+export const roleNames = { coordinator: 'Coordinator', donor: 'Donor', receiver: 'Receiving site' };
 
 const requestErrors = {
   401: 'Your session expired. Refresh the page to continue.',
   403: 'You do not have permission to perform this action.',
   404: 'This record is unavailable for your account.',
+  410: 'This invitation is no longer available.',
   419: 'Your session expired. Refresh the page to continue.',
   429: 'Too many attempts. Wait a moment and try again.',
 };
@@ -45,13 +49,16 @@ export async function relayRequest(path, { body, signal } = {}) {
     throw new Error('Check your connection and try again.');
   });
   const data = await response.json().catch(() => ({}));
+  if (data.csrf) csrf = data.csrf;
   if (!response.ok) {
+    if (response.status === 401 && data.csrf) {
+      window.dispatchEvent(new Event('relay-access-changed'));
+    }
     const validation = response.status === 422 ? Object.values(data.errors ?? {}).flat()[0] : null;
     const conflict = response.status === 409 ? data.message : null;
     const message = validation || conflict || requestErrors[response.status] || 'The request could not be completed.';
     throw Object.assign(new Error(message), { status: response.status });
   }
-  if (data.csrf) csrf = data.csrf;
   return data;
 }
 

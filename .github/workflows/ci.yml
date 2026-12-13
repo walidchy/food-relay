@@ -1,0 +1,74 @@
+name: Food Relay CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: food_relay_test
+          POSTGRES_USER: relay_ci
+          POSTGRES_PASSWORD: food_relay_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relay_ci -d food_relay_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, pdo_pgsql
+          coverage: none
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist
+          npm ci
+          cp .env.example .env
+          php artisan key:generate
+      - name: Build frontend
+        run: npm run build
+      - name: Test with SQLite
+        run: php artisan test
+      - name: Test with PostgreSQL
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_DATABASE: food_relay_test
+          DB_USERNAME: relay_ci
+          DB_PASSWORD: food_relay_ci_only
+        run: php artisan test
+      - name: Smoke test Docker Compose
+        env:
+          DB_PASSWORD: food_relay_compose_ci_only
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait
+          docker compose exec -T app php artisan migrate --force
+          curl --fail --silent --show-error --retry 6 --retry-connrefused http://127.0.0.1:8000/up --output /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8000/ --output /dev/null
+      - name: Capture Compose logs
+        if: failure()
+        env:
+          DB_PASSWORD: food_relay_compose_ci_only
+        run: docker compose logs --no-color

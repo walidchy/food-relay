@@ -2,6 +2,16 @@
 
 return [
     'invalid_credentials' => 'The email or password is incorrect.',
+    'session_access_changed' => 'Workspace access changed. Sign in again.',
+    'partner_name_taken' => 'An organization with this name already has a different role.',
+    'email_in_use' => 'This email already belongs to an account.',
+    'invitation_exists' => 'There is already an active invitation for this email. Revoke it to make a new link.',
+    'invitation_unavailable' => 'This invitation is no longer available.',
+    'invitation_sign_out' => 'Sign out of your current account before accepting this invitation.',
+    'change_own_access' => 'Use another coordinator account to change your access.',
+    'password_bytes' => 'The password is too long for the characters used.',
+    'donation_already_cancelled' => 'This donation has already been canceled.',
+    'donation_cancel_after_collection' => 'Only donations awaiting collection can be canceled.',
     'donation_conflict' => 'This request already created a different donation.',
     'already_collected' => 'Collection has already been confirmed.',
     'allocation_conflict' => 'This request already created a different allocation.',

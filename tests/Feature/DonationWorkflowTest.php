@@ -97,6 +97,26 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
     }
 
+    public function test_canceling_an_uncollected_donation_preserves_history_and_removes_it_from_the_pickup_queue(): void
+    {
+        $this->actingAs($this->donor);
+        $id = $this->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $note = ['note' => 'The donation is no longer available.'];
+        $this->actingAs($this->firstSite)->postJson($path.'/cancel', $note)->assertForbidden();
+        $this->actingAs($this->donor)->postJson($path.'/cancel', $note)->assertOk();
+        $this->postJson($path.'/cancel', $note)->assertOk();
+        $this->postJson($path.'/cancel', ['note' => 'Different explanation.'])->assertConflict();
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'cancelled')->assertJsonPath('cancellation_note', $note['note']);
+
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'pickups');
+        $this->postJson($path.'/collect', ['quantity' => 40])->assertConflict();
+        $this->postJson($path.'/pickup', ['date' => '2026-12-19', 'version' => 0])->assertConflict();
+        $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 40))->assertConflict();
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('events.0.action', 'donation_cancelled')->assertJsonCount(2, 'events');
+    }
+
     public function test_pickup_planner_tracks_rescheduling_permissions_and_the_local_clock(): void
     {
         $this->travelTo(Carbon::parse('2026-12-13 12:00', 'Africa/Casablanca'));

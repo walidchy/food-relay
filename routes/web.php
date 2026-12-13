@@ -1,21 +1,32 @@
 <?php
 
 use App\Http\Controllers\DonationController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\SessionController;
+use App\Http\Controllers\TeamController;
+use App\Http\Middleware\RequireCurrentAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'relay')->name('login');
 Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:8,1');
+Route::post('/api/invitations/preview', [InvitationController::class, 'preview'])->middleware('throttle:20,1');
+Route::post('/api/invitations/accept', [InvitationController::class, 'accept'])->middleware('throttle:20,1');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [SessionController::class, 'destroy']);
-    Route::prefix('api')->group(function () {
+    Route::prefix('api')->middleware(RequireCurrentAccess::class)->group(function () {
         Route::get('/workspace', [DonationController::class, 'workspace']);
+        Route::get('/team', [TeamController::class, 'index']);
+        Route::post('/team/organizations', [TeamController::class, 'createPartner']);
+        Route::post('/team/invitations', [TeamController::class, 'invite']);
+        Route::post('/team/invitations/{id}/revoke', [TeamController::class, 'revoke'])->whereNumber('id');
+        Route::post('/team/members/{id}/access', [TeamController::class, 'changeAccess'])->whereNumber('id');
         Route::get('/donations/export', [DonationController::class, 'export']);
         Route::post('/donations', [DonationController::class, 'store']);
         Route::get('/donations/{id}', [DonationController::class, 'show'])->whereNumber('id');
         Route::post('/donations/{id}/pickup', [DonationController::class, 'schedulePickup'])->whereNumber('id');
         Route::post('/donations/{id}/collect', [DonationController::class, 'collect'])->whereNumber('id');
+        Route::post('/donations/{id}/cancel', [DonationController::class, 'cancelDonation'])->whereNumber('id');
         Route::post('/donations/{id}/allocations', [DonationController::class, 'allocate'])->whereNumber('id');
         Route::post('/donations/{id}/allocations/{allocationId}/dispatch', [DonationController::class, 'dispatch'])
             ->whereNumber(['id', 'allocationId']);

@@ -2,17 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownToLine, ArrowRight, ArrowUpRight, Boxes, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck,
+  ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
-import { demo, donationReference, relayRequest, searchText, statuses } from './relay-data';
+import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
 import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
 import PickupBoard from './PickupBoard';
+import TeamBoard from './TeamBoard';
+import InviteEntry from './InviteEntry';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
 import '../css/relay.css';
 
 const app = document.getElementById('app');
-const roleNames = { coordinator: 'Coordinator', donor: 'Donor', receiver: 'Receiving site' };
 const demoAccounts = {
   Coordinator: 'coordinator@example.test', Donor: 'donor@example.test', 'Receiving site': 'receiver@example.test',
 };
@@ -21,7 +22,7 @@ function Brand() {
   return <div className="brand"><span className="brand-mark"><Sprout aria-hidden="true" size={23} /></span>Food Relay</div>;
 }
 
-function Login({ onLoggedIn }) {
+function Login({ onLoggedIn, notice }) {
   const { t } = useLocale();
   const [email, setEmail] = useState('');
   const password = useRef(null);
@@ -63,6 +64,7 @@ function Login({ onLoggedIn }) {
             <Field label="Email"><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></Field>
             <Field label="Password"><input ref={password} type="password" autoComplete="current-password" required /></Field>
             {error && <p className="error-note" role="alert">{t(error)}</p>}
+            {notice && !error && <p className="error-note" role="status">{t(notice)}</p>}
             <button className="button primary" type="submit" disabled={busy}>{t(busy ? 'Signing in…' : 'Sign in')}<ArrowRight size={17} aria-hidden="true" /></button>
           </form>
           {demo && <div className="demo-picker">
@@ -84,7 +86,7 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
     ['overview', 'Overview', LayoutGrid],
     ['donations', 'Donations', ClipboardList],
     ...(user.role === 'coordinator' ? [
-      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['reports', 'Export', ArrowDownToLine],
+      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck], ['team', 'Team', Users], ['reports', 'Export', ArrowDownToLine],
     ] : []),
   ];
   return (
@@ -272,6 +274,7 @@ function Workspace({ data, refresh, onLogout }) {
     donations: ['Donations', 'Find donations and open their delivery records.'],
     pickups: ['Pickup planner', 'Check upcoming pickups and confirm dates or time windows with donors.'],
     dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
+    team: ['Team', 'Manage organizations, invitations and workspace access.'],
     reports: ['Export', 'Save your workspace records as a CSV file.'],
   }[view];
 
@@ -364,7 +367,9 @@ function Workspace({ data, refresh, onLogout }) {
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'reports' ? <ExportPanel /> : view === 'pickups' ? (
+          {view === 'reports' ? <ExportPanel /> : view === 'team' ? (
+            <TeamBoard onPartnersChanged={refresh} />
+          ) : view === 'pickups' ? (
             <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
           ) : view === 'dispatch' ? (
             <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
@@ -404,6 +409,8 @@ function App() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [inviteToken, setInviteToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('invite'));
   const requestVersion = useRef(0);
   const refresh = async () => {
     const version = ++requestVersion.current;
@@ -419,6 +426,32 @@ function App() {
     } finally { setLoading(false); }
   };
   useEffect(() => { boot(); }, []);
+  useEffect(() => {
+    const clearAccess = () => {
+      requestVersion.current += 1;
+      setData(null);
+      setNotice('Workspace access changed. Sign in again.');
+    };
+    window.addEventListener('relay-access-changed', clearAccess);
+    return () => window.removeEventListener('relay-access-changed', clearAccess);
+  }, []);
+
+  const dismissInvite = () => {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    window.history.replaceState(window.history.state, '', url);
+    setInviteToken(null);
+  };
+  const logout = async () => {
+    await relayRequest('/logout', { body: {} });
+    requestVersion.current += 1;
+    setData(null);
+    setNotice('');
+  };
+  const signedIn = async () => {
+    await refresh();
+    setNotice('');
+  };
 
   if (loading || error) return <main className="app-state">
     <Brand />
@@ -426,12 +459,10 @@ function App() {
       <button type="button" className="button primary" onClick={boot}>{t('Try again')}</button></div>}
   </main>;
 
-  if (!data) return <Login onLoggedIn={refresh} />;
-  return <Workspace data={data} refresh={refresh} onLogout={async () => {
-    await relayRequest('/logout', { body: {} });
-    requestVersion.current += 1;
-    setData(null);
-  }} />;
+  if (inviteToken !== null) return <InviteEntry brand={<Brand />} token={inviteToken} signedIn={Boolean(data)}
+    onLogout={logout} onBack={dismissInvite} onAccepted={async () => { dismissInvite(); await boot(); }} />;
+  if (!data) return <Login onLoggedIn={signedIn} notice={notice} />;
+  return <Workspace data={data} refresh={refresh} onLogout={logout} />;
 }
 
 createRoot(app).render(<RelayLocale><App /></RelayLocale>);

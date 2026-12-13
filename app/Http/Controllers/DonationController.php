@@ -127,6 +127,7 @@ class DonationController extends Controller
 
         DB::transaction(function () use ($request, $organization, $id, $data) {
             $donation = $this->lockDonation($organization, $id);
+            abort_if($donation->cancelled_at !== null, 409, __('relay.donation_already_cancelled'));
             $previous = $donation->pickupPlan();
             $plan = [
                 'date' => $data['date'],
@@ -167,6 +168,7 @@ class DonationController extends Controller
 
         DB::transaction(function () use ($request, $id, $organization, $quantity) {
             $donation = $this->lockDonation($organization, $id);
+            abort_if($donation->cancelled_at !== null, 409, __('relay.donation_already_cancelled'));
             if ($donation->collected_quantity !== null) {
                 abort_unless($donation->collected_quantity === $quantity, 409, __('relay.already_collected'));
 
@@ -174,6 +176,26 @@ class DonationController extends Controller
             }
             $donation->update(['collected_quantity' => $quantity, 'collected_at' => now()]);
             $this->record($request, $donation, 'collected', ['quantity' => $quantity]);
+        }, 3);
+
+        return response()->json(['id' => $id]);
+    }
+
+    public function cancelDonation(Request $request, int $id): JsonResponse
+    {
+        $organization = $this->organization($request, ['donor', 'coordinator']);
+        $note = $request->validate(['note' => ['required', 'string', 'max:500']])['note'];
+
+        DB::transaction(function () use ($request, $id, $organization, $note) {
+            $donation = $this->lockDonation($organization, $id);
+            if ($donation->cancelled_at !== null) {
+                abort_unless($donation->cancellation_note === $note, 409, __('relay.donation_already_cancelled'));
+
+                return;
+            }
+            abort_if($donation->collected_quantity !== null, 409, __('relay.donation_cancel_after_collection'));
+            $donation->update(['cancelled_at' => now(), 'cancellation_note' => $note]);
+            $this->record($request, $donation, 'donation_cancelled', ['note' => $note]);
         }, 3);
 
         return response()->json(['id' => $id]);
@@ -191,6 +213,7 @@ class DonationController extends Controller
 
         $allocation = DB::transaction(function () use ($request, $id, $organization, $fields) {
             $donation = $this->lockDonation($organization, $id);
+            abort_if($donation->cancelled_at !== null, 409, __('relay.donation_already_cancelled'));
             $existing = $donation->allocations()->where('request_id', $fields['request_id'])->first();
             if ($existing) {
                 abort_unless(
@@ -367,14 +390,6 @@ class DonationController extends Controller
         }, 'food-relay-donations.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
-    private function organization(Request $request, array $roles = []): Organization
-    {
-        $organization = $request->user()->organization;
-        abort_unless($organization && ($roles === [] || in_array($organization->kind, $roles, true)), 403);
-
-        return $organization;
-    }
-
     private function lockDonation(Organization $organization, int $id): Donation
     {
         return Donation::visibleTo($organization)->lockForUpdate()->findOrFail($id);
@@ -398,6 +413,8 @@ class DonationController extends Controller
                 $result['pickup_address'] = $donation->pickup_address;
                 $result['requested_pickup_date'] = $donation->pickup_date;
                 $result['pickup'] = $pickup;
+                $result['cancelled_at'] = $donation->cancelled_at;
+                $result['cancellation_note'] = $donation->cancellation_note;
             }
         }
 
@@ -417,7 +434,7 @@ class DonationController extends Controller
         $today = $clock->toDateString();
         $time = $clock->format('H:i');
 
-        return $donations->whereNull('collected_quantity')->map(function (Donation $donation) use ($today, $time) {
+        return $donations->whereNull('collected_quantity')->whereNull('cancelled_at')->map(function (Donation $donation) use ($today, $time) {
             $pickup = $donation->pickupPlan();
             $phase = match (true) {
                 $pickup['date'] < $today => 'overdue',

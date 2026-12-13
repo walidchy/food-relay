@@ -11,13 +11,18 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'organization_id'];
+    protected $fillable = ['name', 'email', 'password', 'organization_id', 'disabled_at', 'access_version'];
 
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'disabled_at' => 'datetime',
+            'access_version' => 'integer',
+        ];
     }
 
     public function organization(): BelongsTo
