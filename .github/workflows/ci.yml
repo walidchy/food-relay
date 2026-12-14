@@ -93,6 +93,22 @@ jobs:
         env:
           DB_PASSWORD: food_relay_compose_ci_only
         run: docker compose logs --no-color
+
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install browser test dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
       - name: Verify the production deployment
         env:
           COMPOSE_FILE: compose.production.yaml
@@ -101,7 +117,7 @@ jobs:
         run: |
           {
             printf 'RELAY_DOMAIN=localhost\nRELAY_BIND_ADDRESS=127.0.0.1\n'
-            printf 'APP_KEY=%s\n' "$(php artisan key:generate --show)"
+            printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)"
             printf 'DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
             printf 'POSTGRES_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)"
           } > "$COMPOSE_ENV_FILES"

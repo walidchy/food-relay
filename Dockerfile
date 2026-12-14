@@ -9,7 +9,7 @@ RUN npm run build
 FROM composer:2 AS composer-binary
 
 FROM dunglas/frankenphp:1-php8.4-trixie AS production
-RUN install-php-extensions pdo_pgsql mbstring opcache && \
+RUN install-php-extensions pdo_pgsql mbstring opcache zip && \
     cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" && \
     setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp && \
     mkdir -p /data/caddy /config/caddy && \
