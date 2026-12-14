@@ -21,6 +21,56 @@ const app = document.getElementById('app');
 const demoAccounts = {
   Coordinator: 'coordinator@example.test', Donor: 'donor@example.test', 'Receiving site': 'receiver@example.test',
 };
+const workspacePages = {
+  overview: {
+    label: 'Overview', icon: LayoutGrid, title: 'Donation overview',
+    description: 'Follow collections and deliveries across your workspace.',
+  },
+  donations: {
+    label: 'Donations', icon: ClipboardList, title: 'Donations',
+    description: 'Find donations and open their delivery records.',
+  },
+  pickups: {
+    label: 'Pickups', icon: CalendarDays, title: 'Pickup planner', coordinator: true,
+    description: 'Check upcoming pickups and confirm dates or time windows with donors.',
+  },
+  dispatch: {
+    label: 'Dispatch', icon: Truck, title: 'Dispatch queue', coordinator: true,
+    description: 'Confirm departures and track deliveries awaiting receipt.',
+  },
+  discrepancies: {
+    label: 'Discrepancies', icon: CircleAlert, title: 'Discrepancy queue', coordinator: true,
+    description: 'Review deliveries with shortages and record what happened to the missing quantity.',
+  },
+  team: {
+    label: 'Team', icon: Users, title: 'Team', coordinator: true,
+    description: 'Manage organizations, invitations and workspace access.',
+  },
+  reports: {
+    label: 'Reports', icon: BarChart3, title: 'Reports', coordinator: true,
+    description: 'Review quantities, deliveries and open discrepancies for a selected period.',
+  },
+  account: { label: 'Account', icon: KeyRound, title: 'Account', description: 'Manage your sign-in details.' },
+  inbox: { title: 'Notifications', description: 'Pickup, dispatch and receipt updates for your workspace.' },
+};
+
+function workspaceLocation(role) {
+  const params = new URLSearchParams(window.location.search);
+  const wanted = params.get('view');
+  const view = Object.hasOwn(workspacePages, wanted) && (!workspacePages[wanted].coordinator || role === 'coordinator')
+    ? wanted : 'overview';
+  const status = params.get('status');
+  const allowedStatus = (status === 'pending' || Object.hasOwn(statuses, status))
+    && (role !== 'receiver' || !['announced', 'ready'].includes(status));
+  return { view, status: allowedStatus && ['overview', 'donations'].includes(view) ? status : '' };
+}
+
+function workspaceUrl(view, status = '') {
+  const url = new URL(window.location.pathname, window.location.origin);
+  if (view !== 'overview') url.searchParams.set('view', view);
+  if (status) url.searchParams.set('status', status);
+  return url;
+}
 
 function Brand() {
   return <div className="brand"><span className="brand-mark"><Sprout aria-hidden="true" size={23} /></span>Food Relay</div>;
@@ -86,24 +136,20 @@ function Login({ onLoggedIn, notice }) {
 
 function WorkspaceNav({ user, network, view, navigate, onLogout }) {
   const { t } = useLocale();
-  const pages = [
-    ['overview', 'Overview', LayoutGrid],
-    ['donations', 'Donations', ClipboardList],
-    ...(user.role === 'coordinator' ? [
-      ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck],
-      ['discrepancies', 'Discrepancies', CircleAlert], ['team', 'Team', Users], ['reports', 'Reports', BarChart3],
-    ] : []),
-    ['account', 'Account', KeyRound],
-  ];
+  const pages = Object.entries(workspacePages).filter(([, page]) => page.label && (!page.coordinator || user.role === 'coordinator'));
   return (
     <aside className="sidebar">
       <Brand />
       <p className="network-name">{network}</p>
       <nav aria-label={t('Workspace')}>
-        {pages.map(([id, label, Icon]) => <button type="button" key={id}
-          aria-current={view === id ? 'page' : undefined} onClick={() => navigate(id)}>
+        {pages.map(([id, { label, icon: Icon }]) => <a key={id} href={workspaceUrl(id).href}
+          aria-current={view === id ? 'page' : undefined} onClick={(event) => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigate(id);
+          }}>
           <Icon size={19} aria-hidden="true" />{t(label)}
-        </button>)}
+        </a>)}
       </nav>
       <div className="sidebar-user">
         <span className="avatar" aria-hidden="true">{user.name.split(/\s+/).slice(0, 2).map((piece) => piece[0]).join('')}</span>
@@ -264,8 +310,7 @@ function Workspace({ data, refresh, onLogout }) {
     user, network, partners, donations, dispatches, discrepancies, pickups,
     pickup_today: pickupToday, pickup_timezone: pickupTimezone,
   } = data;
-  const [view, setView] = useState('overview');
-  const [status, setStatus] = useState('');
+  const [{ view, status }, setLocation] = useState(() => workspaceLocation(user.role));
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(selectedDonationId);
   const [detail, setDetail] = useState(null);
@@ -276,20 +321,16 @@ function Workspace({ data, refresh, onLogout }) {
   const [inboxRevision, reviseInbox] = useState(0);
   const { count: unread, apply: applyUnread } = useNotificationCount();
   const coordinator = user.role === 'coordinator';
-  const pageHeading = {
-    overview: ['Donation overview', 'Follow collections and deliveries across your workspace.'],
-    donations: ['Donations', 'Find donations and open their delivery records.'],
-    pickups: ['Pickup planner', 'Check upcoming pickups and confirm dates or time windows with donors.'],
-    dispatch: ['Dispatch queue', 'Confirm departures and track deliveries awaiting receipt.'],
-    discrepancies: ['Discrepancy queue', 'Review deliveries with shortages and record what happened to the missing quantity.'],
-    team: ['Team', 'Manage organizations, invitations and workspace access.'],
-    reports: ['Reports', 'Review quantities, deliveries and open discrepancies for a selected period.'],
-    inbox: ['Notifications', 'Pickup, dispatch and receipt updates for your workspace.'],
-    account: ['Account', 'Manage your sign-in details.'],
-  }[view];
+  const { title, description } = workspacePages[view];
 
   useEffect(() => {
     const sync = () => {
+      const next = workspaceLocation(user.role);
+      setLocation(next);
+      if (next.view !== view) {
+        setSearch('');
+        setMessage('');
+      }
       const id = selectedDonationId();
       if (id === selectedId) return;
       setDetail(null);
@@ -298,7 +339,7 @@ function Workspace({ data, refresh, onLogout }) {
     };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [selectedId]);
+  }, [selectedId, user.role, view]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -309,12 +350,21 @@ function Workspace({ data, refresh, onLogout }) {
     return () => controller.abort();
   }, [selectedId, detailRevision]);
 
+  const setStatus = (nextStatus) => {
+    const url = new URL(window.location.href);
+    if (nextStatus) url.searchParams.set('status', nextStatus);
+    else url.searchParams.delete('status');
+    window.history.replaceState(window.history.state, '', url);
+    setLocation({ view, status: nextStatus });
+  };
   const reset = () => { setStatus(''); setSearch(''); };
-  const navigate = (target) => {
+  const navigate = (target, nextStatus = '') => {
     if (target === 'inbox' && view === 'inbox') reviseInbox((value) => value + 1);
-    setView(target);
+    const url = workspaceUrl(target, nextStatus);
+    if (url.href !== window.location.href) window.history.pushState(null, '', url);
+    setLocation({ view: target, status: nextStatus });
     setMessage('');
-    reset();
+    setSearch('');
   };
   const open = (id) => {
     const url = new URL(window.location.href);
@@ -384,8 +434,8 @@ function Workspace({ data, refresh, onLogout }) {
         <div className="content-body">
           <header className="page-heading">
             <div>
-              <h1>{t(pageHeading[0])}</h1>
-              <p>{t(pageHeading[1])}</p>
+              <h1>{t(title)}</h1>
+              <p>{t(description)}</p>
             </div>
             {(view === 'overview' || view === 'donations') && user.role !== 'receiver' &&
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
@@ -404,7 +454,7 @@ function Workspace({ data, refresh, onLogout }) {
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
             {view === 'overview' && <Overview donations={donations}
-              filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }}
+              filter={(value) => navigate('donations', value)}
               dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
               discrepancyCount={coordinator ? discrepancies.length : null}
               onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined}

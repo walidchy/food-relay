@@ -32,6 +32,8 @@ Open **Notifications** from the workspace header to see activity relevant to you
 
 Choose English or French on the sign-in page or in the workspace. Search by product, donor or reference (for example, `FR-0004`). Use **Copy donation link** in a donation record to share it with a teammate who has access.
 
+Workspace sections and donation status filters stay in the URL. You can bookmark a section, share the filtered list with a teammate, or use your browser's Back button to return to an earlier view.
+
 ## Try the demo
 
 The demo uses fictional records. The **Seasonal vegetables** donation has 40 crates collected. Maison Solidaire received its 25 crates, and Centre Al Amal received 13 of its 15. As the coordinator, open **Discrepancies** and record one crate as **Returned** with a note. Record the final crate as **Damaged** with another note. The donation closes with 38 crates received and both outcomes in its history.

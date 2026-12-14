@@ -4,7 +4,7 @@ const baseURL = 'http://127.0.0.1:8214';
 
 export default defineConfig({
   testDir: './tests/Browser',
-  timeout: 120_000,
+  timeout: 180_000,
   workers: 1,
   use: {
     baseURL,

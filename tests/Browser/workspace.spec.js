@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const password = 'BrowserFixturePassword2026!';
 const product = 'Browser vegetables';
-const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true });
+const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true });
 const button = (target, name) => target.getByRole('button', { name, exact: true });
 const field = (target, name) => target.getByLabel(name, { exact: true });
 const dialog = (page) => page.getByRole('dialog');
@@ -196,6 +196,21 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       const csv = await readFile(await (await downloaded).path(), 'utf8');
       expect(csv).toContain('Unallocated quantity accounted for');
       expect(csv).toMatch(/"Browser vegetables".*,crates,50,48,43,41,0,0,closed,0,5/);
+    });
+
+    await test.step('Keep the section and status filter when reopening the workspace', async () => {
+      await nav(coordinator, 'Donations').click();
+      await field(coordinator, 'Filter by status').selectOption('closed');
+      await expect(coordinator).toHaveURL(/view=donations&status=closed/);
+      await coordinator.reload();
+      await expect(field(coordinator, 'Filter by status')).toHaveValue('closed');
+      await expect(nav(coordinator, 'Donations')).toHaveAttribute('aria-current', 'page');
+      await coordinator.goBack();
+      await expect(coordinator.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
+
+      await receiver.goto('/?view=team');
+      await expect(receiver.getByRole('heading', { name: 'Vue d’ensemble des dons' })).toBeVisible();
+      await expect(nav(receiver, 'Équipe')).toHaveCount(0);
     });
   } finally {
     await Promise.all([donor.close(), receiver.close(), previousSession.close()]);
