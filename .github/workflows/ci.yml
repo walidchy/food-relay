@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  RELAY_BROWSER_CHANNEL: chrome
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -59,9 +62,7 @@ jobs:
           DB_PASSWORD: food_relay_ci_only
         run: php artisan test
       - name: Test the browser workflow
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:browser
+        run: npm run test:browser
       - name: Smoke test Docker Compose
         env:
           DB_PASSWORD: food_relay_compose_ci_only
@@ -106,9 +107,7 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Install browser test dependencies
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: npm ci
       - name: Verify the production deployment
         env:
           COMPOSE_FILE: compose.production.yaml
