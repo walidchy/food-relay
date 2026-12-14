@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Allocation extends Model
 {
@@ -13,7 +14,7 @@ class Allocation extends Model
         'receiver_id', 'request_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
         'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity',
         'dispatch_required', 'dispatched_at', 'dispatch_note', 'cancelled_at', 'cancellation_note',
-        'receipt_version', 'receipt_correction_note',
+        'receipt_version', 'receipt_correction_note', 'receipt_due_at',
     ];
 
     protected function casts(): array
@@ -29,6 +30,7 @@ class Allocation extends Model
             'dispatched_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'receipt_version' => 'integer',
+            'receipt_due_at' => 'datetime',
         ];
     }
 
@@ -51,6 +53,22 @@ class Allocation extends Model
     {
         return $this->dispatch_required && $this->dispatched_at === null
             && $this->cancelled_at === null && $this->received_quantity === null;
+    }
+
+    public function receiptDeadline(): ?Carbon
+    {
+        return $this->receipt_due_at ?? $this->dispatched_at?->copy()->utc()->addHours(config('relay.receipt_window_hours'));
+    }
+
+    public function receiptSchedule(Carbon $clock): array
+    {
+        $due = $this->receiptDeadline();
+
+        return [
+            'receipt_due_at' => $due,
+            'receipt_overdue' => $due !== null && $due->lte($clock)
+                && $this->received_quantity === null && $this->cancelled_at === null,
+        ];
     }
 
     public function unresolvedQuantity(): int

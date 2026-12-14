@@ -1,37 +1,47 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowRight, Truck } from 'lucide-react';
 import QueueControls from './QueueControls';
-import { DispatchControl } from './RelayForms';
+import { DispatchControl, ReceiptControl } from './RelayForms';
 import PartnerContact from './PartnerContact';
 import { useLocale } from './RelayLocale';
 import { donationReference } from './relay-data';
 
-export default function DispatchBoard({ deliveries, onOpen, onDispatched, onRefresh }) {
+export const dispatchStages = {
+  ready: { label: 'To dispatch', empty: 'No deliveries are ready to dispatch.' },
+  in_transit: { label: 'Awaiting receipt', empty: 'No deliveries are awaiting receipt.' },
+  overdue: { label: 'Overdue receipts', empty: 'No receipts are overdue.' },
+};
+
+export default function DispatchBoard({ deliveries, stage, setStage, receiptWindowHours, onOpen, onSaved, onRefresh }) {
   const { displayDate, qty, t } = useLocale();
-  const [view, setView] = useState('ready');
-  const waiting = deliveries.filter((delivery) => delivery.awaiting_dispatch);
-  const enRoute = deliveries.filter((delivery) => !delivery.awaiting_dispatch);
-  const ready = view === 'ready';
-  const visible = ready ? waiting : enRoute;
+  const groups = {
+    ready: deliveries.filter((delivery) => delivery.awaiting_dispatch),
+    in_transit: deliveries.filter((delivery) => !delivery.awaiting_dispatch),
+    overdue: deliveries.filter((delivery) => delivery.receipt_overdue),
+  };
+  const ready = stage === 'ready';
+  const visible = groups[stage];
   return <section className="donations-panel dispatch-board" aria-label={t('Dispatch queue')}>
-    <QueueControls label="Delivery stages" options={[
-      { id: 'ready', name: 'To dispatch', count: waiting.length },
-      { id: 'in_transit', name: 'Awaiting receipt', count: enRoute.length },
-    ]} value={view} onChange={setView} onRefresh={onRefresh} />
+    <QueueControls label="Delivery stages" options={Object.entries(dispatchStages).map(([id, { label }]) => ({
+      id, name: label, count: groups[id].length,
+    }))} value={stage} onChange={setStage} onRefresh={onRefresh} />
     {visible.length === 0 ? <div className="empty-state" role="status">
       <Truck size={24} aria-hidden="true" />
-      <p>{t(ready ? 'No deliveries are ready to dispatch.' : 'No deliveries are awaiting receipt.')}</p>
+      <p>{t(dispatchStages[stage].empty)}</p>
     </div> : <div className="dispatch-grid">
       {visible.map((delivery) => <article className="dispatch-card" key={delivery.id}>
         <div className="delivery-header">
           <div><h2>{delivery.product}</h2><p>{donationReference(delivery.donation_id)}</p></div>
-          <span className={'status status-' + (ready ? 'ready_dispatch' : 'in_transit')}>
-            {t(ready ? 'Awaiting dispatch' : 'Awaiting receipt')}
+          <span className={'status status-' + (ready ? 'ready_dispatch' : delivery.receipt_overdue ? 'shortage' : 'in_transit')}>
+            {t(ready ? 'Awaiting dispatch' : delivery.receipt_overdue ? 'Receipt overdue' : 'Awaiting receipt')}
           </span>
         </div>
         <dl className="dispatch-facts">
           <div><dt>{t('Receiving site')}</dt><dd>{delivery.receiver}</dd></div>
           <div><dt>{t('Quantity')}</dt><dd>{qty(delivery.quantity, delivery.unit)}</dd></div>
+          {delivery.receipt_due_at && <div><dt>{t('Receipt deadline')}</dt><dd>
+            <time dateTime={delivery.receipt_due_at}>{displayDate(delivery.receipt_due_at, true)}</time>
+          </dd></div>}
         </dl>
         <PartnerContact contact={delivery.receiver_contact} />
         {delivery.dispatched_at && <p className="delivery-note">
@@ -40,10 +50,10 @@ export default function DispatchBoard({ deliveries, onOpen, onDispatched, onRefr
         <button type="button" className="button secondary" onClick={() => onOpen(delivery.donation_id)}>
           {t('View donation')}<ArrowRight size={16} aria-hidden="true" />
         </button>
-        {ready && <DispatchControl
-          path={'/api/donations/' + delivery.donation_id + '/allocations/' + delivery.id}
-          onSaved={onDispatched}
-        />}
+        {ready ? <DispatchControl path={'/api/donations/' + delivery.donation_id + '/allocations/' + delivery.id}
+          receiptWindowHours={receiptWindowHours} onSaved={onSaved} />
+          : <ReceiptControl path={'/api/donations/' + delivery.donation_id + '/allocations/' + delivery.id}
+            quantity={delivery.quantity} onSaved={onSaved} />}
       </article>)}
     </div>}
   </section>;

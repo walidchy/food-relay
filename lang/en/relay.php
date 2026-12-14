@@ -26,7 +26,7 @@ return [
     'available' => 'Available quantity is :quantity :unit.',
     'already_received' => 'A receipt has already been recorded.',
     'received_max' => 'Enter a quantity up to :quantity :unit.',
-    'already_dispatched' => 'A departure and handoff note are already recorded for this delivery.',
+    'already_dispatched' => 'Departure is already recorded for this delivery.',
     'dispatch_unavailable' => 'This delivery is unavailable for dispatch.',
     'already_cancelled' => 'This delivery has already been canceled with a different note.',
     'cancel_unavailable' => 'Only deliveries awaiting dispatch can be canceled.',

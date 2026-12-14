@@ -15,6 +15,8 @@ docker run --rm php:8.4-cli-alpine php -r 'printf("APP_KEY=base64:%s\nDB_PASSWOR
 
 Set `RELAY_DOMAIN` to your hostname without a scheme or port. Copy the three generated values into `.env.production`. The app uses a dedicated PostgreSQL role, and the administrator password stays with the database service. Set `FOOD_RELAY_PICKUP_TIMEZONE` to the network's IANA timezone if it differs from `Africa/Casablanca`.
 
+`FOOD_RELAY_RECEIPT_WINDOW_HOURS` sets the default time for a receiving site to confirm receipt after departure. Coordinators can adjust it per delivery.
+
 ```sh
 docker compose --env-file .env.production -f compose.production.yaml up --build -d --wait
 curl --fail --show-error https://relay.example.org/up

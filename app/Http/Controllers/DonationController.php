@@ -39,7 +39,8 @@ class DonationController extends Controller
             'network' => DB::table('networks')->where('id', $organization->network_id)->value('name'),
             'partners' => $partners,
             'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),
-            'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations) : [],
+            'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations, $clock) : [],
+            'receipt_window_hours' => config('relay.receipt_window_hours'),
             'discrepancies' => $organization->kind === 'coordinator' ? $this->discrepancyQueue($donations) : [],
             'pickup_timezone' => config('relay.pickup_timezone'),
             'pickup_today' => $clock->toDateString(),
@@ -319,19 +320,34 @@ class DonationController extends Controller
     public function dispatch(Request $request, int $id, int $allocationId): JsonResponse
     {
         $organization = $this->organization($request, ['coordinator']);
-        $note = $request->validate(['note' => ['nullable', 'string', 'max:500']])['note'] ?? null;
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:500'],
+            'receipt_hours' => ['nullable', 'integer', 'between:1,720'],
+        ]);
+        $note = $data['note'] ?? null;
+        $hours = isset($data['receipt_hours']) ? (int) $data['receipt_hours'] : null;
 
-        DB::transaction(function () use ($request, $organization, $id, $allocationId, $note) {
+        DB::transaction(function () use ($request, $organization, $id, $allocationId, $note, $hours) {
             $donation = $this->lockDonation($organization, $id);
             $allocation = $donation->allocations()->findOrFail($allocationId);
             if ($allocation->dispatched_at !== null) {
-                abort_unless($allocation->dispatch_note === $note, 409, __('relay.already_dispatched'));
+                $expected = $hours === null ? null : $allocation->dispatched_at->copy()->utc()->addHours($hours);
+                abort_unless(
+                    $allocation->dispatch_note === $note && ($expected === null || $allocation->receiptDeadline()?->equalTo($expected)),
+                    409,
+                    __('relay.already_dispatched'),
+                );
 
                 return;
             }
             abort_unless($allocation->awaitingDispatch(), 409, __('relay.dispatch_unavailable'));
 
-            $allocation->update(['dispatched_at' => now(), 'dispatch_note' => $note]);
+            $departure = now();
+            $allocation->update([
+                'dispatched_at' => $departure,
+                'dispatch_note' => $note,
+                'receipt_due_at' => $departure->copy()->utc()->addHours($hours ?? config('relay.receipt_window_hours')),
+            ]);
             $this->record($request, $donation, 'dispatched', ['quantity' => $allocation->quantity, 'note' => $note], $allocation);
         }, 3);
 
@@ -565,6 +581,7 @@ class DonationController extends Controller
         }
 
         if ($detail && $organization->kind !== 'donor') {
+            $clock = now();
             $result['allocations'] = $allocations->values()->map(fn (Allocation $item) => $item->only([
                 'id', 'receiver_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
                 'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity', 'dispatched_at', 'dispatch_note',
@@ -578,7 +595,7 @@ class DonationController extends Controller
                 'resolutions' => $item->resolutions->map(fn (DiscrepancyResolution $entry) => $entry->only([
                     'id', 'quantity', 'outcome', 'note', 'created_at',
                 ])),
-            ]);
+            ] + $item->receiptSchedule($clock));
         }
 
         return $result + $totals;
@@ -607,7 +624,7 @@ class DonationController extends Controller
         })->sortBy(fn ($item) => $item['pickup']['date'].' '.($item['pickup']['starts_at'] ?? '23:59'))->values()->all();
     }
 
-    private function dispatchQueue(Collection $donations): array
+    private function dispatchQueue(Collection $donations, Carbon $clock): array
     {
         return $donations->flatMap(fn (Donation $donation) => $donation->allocations
             ->whereNull('received_quantity')->whereNull('cancelled_at')
@@ -621,7 +638,9 @@ class DonationController extends Controller
                 'unit' => $donation->unit,
                 'awaiting_dispatch' => $item->awaitingDispatch(),
                 'dispatched_at' => $item->dispatched_at,
-            ]))->values()->all();
+            ] + $item->receiptSchedule($clock)))
+            ->sortBy(fn ($delivery) => $delivery['receipt_due_at']?->getTimestamp() ?? PHP_INT_MAX)
+            ->values()->all();
     }
 
     private function discrepancyQueue(Collection $donations): array

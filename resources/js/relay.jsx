@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
-import DispatchBoard from './DispatchBoard';
+import DispatchBoard, { dispatchStages } from './DispatchBoard';
 import DiscrepancyBoard from './DiscrepancyBoard';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
@@ -60,6 +60,9 @@ function workspaceLocation(role) {
   const view = Object.hasOwn(workspacePages, wanted) && (!workspacePages[wanted].coordinator || role === 'coordinator')
     ? wanted : 'overview';
   const status = params.get('status');
+  if (view === 'dispatch') {
+    return { view, status: Object.hasOwn(dispatchStages, status) ? status : 'ready' };
+  }
   const allowedStatus = (status === 'pending' || Object.hasOwn(statuses, status))
     && (role !== 'receiver' || !['announced', 'ready'].includes(status));
   return { view, status: allowedStatus && ['overview', 'donations'].includes(view) ? status : '' };
@@ -179,7 +182,7 @@ function AccountPanel({ user, onPasswordChanged }) {
   </section>;
 }
 
-function Overview({ donations, filter, dispatchCount, discrepancyCount, onDispatch, onPickups, onDiscrepancies }) {
+function Overview({ donations, filter, dispatchCount, overdueCount, discrepancyCount, onDispatch, onOverdue, onPickups, onDiscrepancies }) {
   const { number: formatNumber, t } = useLocale();
   const stats = [
     { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
@@ -189,8 +192,9 @@ function Overview({ donations, filter, dispatchCount, discrepancyCount, onDispat
   ];
   if (dispatchCount != null) {
     stats.splice(2, 0, { label: 'Deliveries to dispatch', number: dispatchCount, icon: Truck, key: 'dispatch', tone: 'mint' });
+    stats.splice(4, 0, { label: 'Overdue receipts', number: overdueCount, icon: CircleAlert, key: 'overdue', tone: 'amber' });
   }
-  const actions = { dispatch: onDispatch, announced: onPickups, shortage: onDiscrepancies };
+  const actions = { dispatch: onDispatch, overdue: onOverdue, announced: onPickups, shortage: onDiscrepancies };
   return <section aria-label={t('Donation totals')} className="metrics">
     {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric"
       onClick={actions[key] ?? (() => filter(key))}>
@@ -309,6 +313,7 @@ function Workspace({ data, refresh, onLogout }) {
   const {
     user, network, partners, donations, dispatches, discrepancies, pickups,
     pickup_today: pickupToday, pickup_timezone: pickupTimezone,
+    receipt_window_hours: receiptWindowHours,
   } = data;
   const [{ view, status }, setLocation] = useState(() => workspaceLocation(user.role));
   const [search, setSearch] = useState('');
@@ -447,7 +452,8 @@ function Workspace({ data, refresh, onLogout }) {
           ) : view === 'pickups' ? (
             <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
           ) : view === 'dispatch' ? (
-            <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
+            <DispatchBoard deliveries={dispatches} stage={status || 'ready'} setStage={setStatus}
+              receiptWindowHours={receiptWindowHours} onOpen={open} onSaved={reload} onRefresh={refresh} />
           ) : view === 'discrepancies' ? (
             <DiscrepancyBoard deliveries={discrepancies} onOpen={open} onResolved={reload} onRefresh={refresh} />
           ) : view === 'account' ? (
@@ -456,8 +462,10 @@ function Workspace({ data, refresh, onLogout }) {
             {view === 'overview' && <Overview donations={donations}
               filter={(value) => navigate('donations', value)}
               dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
+              overdueCount={coordinator ? dispatches.filter((delivery) => delivery.receipt_overdue).length : null}
               discrepancyCount={coordinator ? discrepancies.length : null}
               onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined}
+              onOverdue={() => navigate('dispatch', 'overdue')}
               onDiscrepancies={coordinator ? () => navigate('discrepancies') : undefined} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
@@ -477,7 +485,7 @@ function Workspace({ data, refresh, onLogout }) {
           {detail ? <>
             <CopyDonationLink key={detail.id} id={detail.id} />
             <DonationDetails donation={detail} role={user.role} partners={partners}
-              pickupToday={pickupToday} pickupTimezone={pickupTimezone} onSaved={reload} />
+              pickupToday={pickupToday} pickupTimezone={pickupTimezone} receiptWindowHours={receiptWindowHours} onSaved={reload} />
           </> : !detailError && <p role="status">{t('Loading donation…')}</p>}
         </div>
       </RelayDialog>}

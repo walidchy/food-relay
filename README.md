@@ -20,6 +20,8 @@ Open **Pickups** to review today’s, upcoming and overdue collections. In a don
 
 Open **Dispatch** to see deliveries awaiting departure or receipt. Confirm the departure with an optional handoff note for the receiving site. If an allocation goes to the wrong site, cancel it before departure and allocate that quantity again. The donation history records both actions.
 
+Set how many hours the receiving site has to confirm receipt when recording departure. Open **Overdue receipts** from the overview or dispatch queue to see the earliest missed deadlines, with site contacts and the receipt form on each card. A recorded receipt removes the delivery from the queue. **Refresh queue** rechecks the deadlines and receipts. The default is 24 hours. Set `FOOD_RELAY_RECEIPT_WINDOW_HOURS` to a whole number from 1 to 720 to change it. Earlier deliveries with a recorded departure use the configured default.
+
 Open **Discrepancies** to see deliveries with shortages, oldest receipts first. Record all or part of the remaining quantity as returned, damaged or other, with a note for each entry. The delivery stays in the queue until the shortage is fully accounted for. The donation record shows each entry, and reports reflect the remaining quantity.
 
 Coordinators can correct a collected quantity or a recorded receipt with a reason. The history shows both quantities. A receipt can be corrected until the first discrepancy resolution is saved. When some of the collection cannot be sent to a site, record an outcome under **Account for unallocated food**. This quantity leaves the available balance and appears in reports and the CSV.

@@ -97,6 +97,60 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
     }
 
+    public function test_dispatch_deadlines_prioritize_overdue_receipts_until_the_site_confirms(): void
+    {
+        $departure = Carbon::parse('2026-12-14 10:00', 'UTC');
+        $this->travelTo($departure);
+        config(['relay.receipt_window_hours' => 5]);
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $first = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 10))->assertCreated()->json('id');
+        $second = $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 20))->assertCreated()->json('id');
+        $waiting = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 10))->assertCreated()->json('id');
+        $firstPath = $path."/allocations/{$first}";
+        $firstDeadline = $departure->copy()->addHours(3);
+        $secondDeadline = $departure->copy()->addHours(5);
+        $payload = ['receipt_hours' => 3, 'note' => 'Use the side entrance.'];
+
+        $this->postJson($firstPath.'/dispatch', ['receipt_hours' => 0])->assertUnprocessable()->assertJsonValidationErrors('receipt_hours');
+        $this->postJson($path."/allocations/{$second}/dispatch")->assertOk();
+        $this->postJson($firstPath.'/dispatch', $payload)->assertOk();
+        $this->postJson($firstPath.'/dispatch', $payload)->assertOk();
+        $this->postJson($firstPath.'/dispatch', ['receipt_hours' => 4] + $payload)->assertConflict();
+
+        config(['relay.receipt_window_hours' => 2]);
+        $this->travelTo($firstDeadline->copy()->subSecond());
+        $this->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('dispatches.0.id', $first)
+            ->assertJsonPath('dispatches.0.receipt_due_at', $firstDeadline->toJSON())
+            ->assertJsonPath('dispatches.0.receipt_overdue', false)
+            ->assertJsonPath('dispatches.1.id', $second)
+            ->assertJsonPath('dispatches.1.receipt_due_at', $secondDeadline->toJSON())
+            ->assertJsonPath('dispatches.2.id', $waiting)->assertJsonPath('dispatches.2.receipt_due_at', null);
+
+        $this->travelTo($firstDeadline);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('dispatches.0.receipt_overdue', true)
+            ->assertJsonPath('dispatches.1.receipt_overdue', false);
+        $this->actingAs($this->secondSite)->getJson($path)->assertOk()->assertJsonCount(1, 'allocations')
+            ->assertJsonPath('allocations.0.receipt_due_at', $secondDeadline->toJSON())
+            ->assertJsonPath('allocations.0.receipt_overdue', false);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches');
+
+        $this->actingAs($this->firstSite)->postJson($firstPath.'/receive', ['quantity' => 10])->assertOk();
+        $allocations = collect($this->getJson($path)->assertOk()->json('allocations'));
+        $receipt = $allocations->firstWhere('id', $first);
+        $this->assertSame($firstDeadline->toJSON(), $receipt['receipt_due_at']);
+        $this->assertFalse($receipt['receipt_overdue']);
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()->assertJsonCount(2, 'dispatches')
+            ->assertJsonPath('dispatches.0.id', $second);
+
+        DB::table('allocations')->where('id', $second)->update(['receipt_due_at' => null]);
+        $this->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('dispatches.0.receipt_due_at', $departure->copy()->addHours(2)->toJSON())
+            ->assertJsonPath('dispatches.0.receipt_overdue', true);
+    }
+
     public function test_discrepancy_queue_tracks_partial_resolutions_and_keeps_each_outcome(): void
     {
         $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');

@@ -145,9 +145,15 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(delivery.getByText('Kitchen side entrance', { exact: true })).toBeVisible();
       await expect(delivery.getByRole('link', { name: '+212 612 345 678' })).toHaveAttribute('href', 'tel:+212612345678');
       const departure = await openForm(delivery, 'Confirm departure');
+      await field(departure, 'Hours to confirm receipt').fill('3');
       await field(departure, 'Handoff note (optional)').fill('Use the side door.');
       await button(departure, 'Confirm departure').click();
       await expect(coordinator.getByText('No deliveries are ready to dispatch.', { exact: true })).toBeVisible();
+      await button(coordinator, 'Awaiting receipt 1').click();
+      await expect(coordinator).toHaveURL(/view=dispatch&status=in_transit/);
+      await expect(delivery.getByText('Receipt deadline', { exact: true })).toBeVisible();
+      await button(coordinator, 'Overdue receipts 0').click();
+      await expect(coordinator.getByText('No receipts are overdue.', { exact: true })).toBeVisible();
     });
 
     await test.step('Record a receipt on mobile and correct the quantity', async () => {

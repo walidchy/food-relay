@@ -99,12 +99,26 @@ export function NewDonation({ partners, coordinator, onSaved }) {
   );
 }
 
-export function DispatchControl({ path, onSaved }) {
+export function DispatchControl({ path, receiptWindowHours, onSaved }) {
   const { t } = useLocale();
   return <details className="dispatch-action">
     <summary>{t('Confirm departure')}</summary>
     <ActionForm path={path + '/dispatch'} text="Confirm departure" onSaved={onSaved}>
+      <Field label="Hours to confirm receipt">
+        <input name="receipt_hours" type="number" min={1} max={720} defaultValue={receiptWindowHours} required />
+      </Field>
       <Field label="Handoff note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
+    </ActionForm>
+  </details>;
+}
+
+export function ReceiptControl({ path, quantity, onSaved }) {
+  const { t } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t('Record receipt')}</summary>
+    <ActionForm path={path + '/receive'} text="Confirm receipt" onSaved={onSaved}>
+      <Field label="Received quantity"><input name="quantity" type="number" min={0} max={quantity} defaultValue={quantity} required /></Field>
+      <Field label="Receipt note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
     </ActionForm>
   </details>;
 }
@@ -160,23 +174,25 @@ function UnallocatedFood({ path, donation, onSaved }) {
   </details>;
 }
 
-function Delivery({ donation, allocation, coordinator, onSaved }) {
+function Delivery({ donation, allocation, coordinator, receiptWindowHours, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const { id, receiver, quantity, received_quantity: received, unresolved_quantity: remaining, resolutions: entries } = allocation;
   const path = '/api/donations/' + donation.id + '/allocations/' + id;
   const cancelled = allocation.cancelled_at != null;
   const awaitingDispatch = allocation.awaiting_dispatch;
   const status = cancelled ? 'cancelled' : remaining > 0 ? 'shortage'
-    : awaitingDispatch ? 'ready_dispatch' : received == null ? 'in_transit' : 'closed';
+    : awaitingDispatch ? 'ready_dispatch' : allocation.receipt_overdue ? 'overdue'
+    : received == null ? 'in_transit' : 'closed';
   const statusLabels = {
     cancelled: 'Canceled', ready_dispatch: 'Awaiting dispatch', in_transit: 'Awaiting receipt',
+    overdue: 'Receipt overdue',
     closed: allocation.resolved_at ? 'Discrepancy resolved' : 'Received',
   };
   return (
     <li className="delivery">
       <div className="delivery-header">
         <div><h4>{receiver}</h4><p>{t('{quantity} allocated', { quantity: qty(quantity, donation.unit) })}</p></div>
-        <span className={'status status-' + status}>
+        <span className={'status status-' + (status === 'overdue' ? 'shortage' : status)}>
           {status === 'shortage'
             ? t('{quantity} to resolve', { quantity: qty(remaining, donation.unit) })
             : t(statusLabels[status])}
@@ -186,9 +202,12 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
       {allocation.dispatched_at && <p className="delivery-note">
         {t('Dispatched {date}', { date: displayDate(allocation.dispatched_at, true) })} {allocation.dispatch_note}
       </p>}
+      {received == null && allocation.receipt_due_at && <p className="delivery-note">
+        {t('Receipt due {date}', { date: displayDate(allocation.receipt_due_at, true) })}
+      </p>}
       {cancelled && <p className="delivery-note">{allocation.cancellation_note}</p>}
       {coordinator && awaitingDispatch && <>
-        <DispatchControl path={path} onSaved={onSaved} />
+        <DispatchControl path={path} receiptWindowHours={receiptWindowHours} onSaved={onSaved} />
         <details>
           <summary>{t('Cancel delivery')}</summary>
           <p className="delivery-note">{t('Canceling releases this quantity for another delivery.')}</p>
@@ -217,13 +236,7 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
         </ul> : <p className="delivery-note">{t(resolutions[allocation.resolution])} · {allocation.resolution_note}</p>}
       </div>}
       {received == null && !awaitingDispatch && !cancelled && (
-        <details>
-          <summary>{t('Record receipt')}</summary>
-          <ActionForm path={path + '/receive'} text="Confirm receipt" onSaved={onSaved}>
-            <Field label="Received quantity"><input name="quantity" type="number" min={0} max={quantity} defaultValue={quantity} required /></Field>
-            <Field label="Receipt note (optional)"><textarea name="note" rows={2} maxLength={500} /></Field>
-          </ActionForm>
-        </details>
+        <ReceiptControl path={path} quantity={quantity} onSaved={onSaved} />
       )}
       {coordinator && remaining > 0 && <ResolveDiscrepancy path={path} remaining={remaining} onSaved={onSaved} />}
       {coordinator && allocation.can_correct_receipt && <CorrectQuantity path={path + '/receive/correct'}
@@ -260,7 +273,7 @@ function PickupDetails({ donation, canSchedule, today, timezone, onSaved }) {
   </div>;
 }
 
-export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, onSaved }) {
+export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, receiptWindowHours, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const d = donation;
   const path = '/api/donations/' + d.id;
@@ -315,7 +328,8 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
       {d.allocations?.length > 0 && <section className="detail-section">
         <h3>{t('Deliveries')}</h3>
         <ul className="deliveries">{d.allocations.map((allocation) => (
-          <Delivery key={allocation.id} allocation={allocation} donation={d} coordinator={coordinator} onSaved={onSaved} />
+          <Delivery key={allocation.id} allocation={allocation} donation={d} coordinator={coordinator}
+            receiptWindowHours={receiptWindowHours} onSaved={onSaved} />
         ))}</ul>
       </section>}
       {d.events.length > 0 && <section className="detail-section">

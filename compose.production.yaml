@@ -47,6 +47,7 @@ services:
       CACHE_STORE: database
       FOOD_RELAY_DEMO: "false"
       FOOD_RELAY_PICKUP_TIMEZONE: ${FOOD_RELAY_PICKUP_TIMEZONE:-Africa/Casablanca}
+      FOOD_RELAY_RECEIPT_WINDOW_HOURS: ${FOOD_RELAY_RECEIPT_WINDOW_HOURS:-24}
       LOG_CHANNEL: stderr
       LOG_LEVEL: info
     volumes:
