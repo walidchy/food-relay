@@ -37,7 +37,7 @@ Substitute your coordinator's address and the names for your network. The comman
 
 ## Back up and update
 
-Keep a protected copy of `.env.production` and back up the PostgreSQL database. Use the [backup and restore commands](../README.md#backup-and-restore) with `docker compose --env-file .env.production -f compose.production.yaml` in place of `docker compose`.
+Keep a protected copy of `.env.production` and back up the PostgreSQL database. Follow the [backup and restore guide](../docs/backup.md).
 
 After taking a backup, update the checkout and rebuild. Keep the same environment file and Compose project so the refreshed installation uses the same database and certificate volumes.
 
