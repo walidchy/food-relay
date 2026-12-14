@@ -122,6 +122,28 @@ class TeamWorkflowTest extends TestCase
         $this->postJson('/login', ['email' => $this->donor->email, 'password' => $password])->assertOk();
     }
 
+    public function test_members_can_change_their_own_password_and_revoke_other_sessions(): void
+    {
+        $path = '/api/account/password';
+        $password = 'SyntheticAccount2026!';
+        $fields = ['current_password' => 'password', 'password' => $password, 'password_confirmation' => $password];
+        $this->postJson($path, $fields)->assertUnauthorized();
+        $this->actingAs($this->donor)->postJson($path, ['current_password' => 'incorrect'] + $fields)
+            ->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $tooLong = str_repeat('é', 37);
+        $this->postJson($path, ['password' => $tooLong, 'password_confirmation' => $tooLong] + $fields)
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson($path, $fields)->assertOk()->assertJsonStructure(['csrf'])
+            ->assertSessionHas(RequireCurrentAccess::SESSION_KEY, 1);
+
+        $member = $this->donor->fresh();
+        $this->actingAs($member)->getJson('/api/workspace')->assertOk()->assertJsonPath('user.email', $member->email);
+        $this->withSession([RequireCurrentAccess::SESSION_KEY => 0])->getJson('/api/workspace')->assertUnauthorized();
+        $this->postJson('/login', ['email' => $member->email, 'password' => 'password'])->assertUnprocessable();
+        $this->postJson('/login', ['email' => $member->email, 'password' => $password])->assertOk();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('user.role', 'donor');
+    }
+
     private function member(int $network, string $name, string $role): User
     {
         $organization = Organization::create(['name' => $name, 'kind' => $role, 'network_id' => $network]);

@@ -29,4 +29,13 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Organization::class);
     }
+
+    public function replacePassword(string $password): void
+    {
+        $this->forceFill([
+            'password' => $password,
+            'access_version' => $this->access_version + 1,
+            'remember_token' => null,
+        ])->save();
+    }
 }

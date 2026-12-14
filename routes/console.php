@@ -69,12 +69,7 @@ Artisan::command('relay:password {email}', function () {
     }
 
     DB::transaction(function () use ($member, $password) {
-        $locked = User::lockForUpdate()->findOrFail($member->id);
-        $locked->forceFill([
-            'password' => $password,
-            'access_version' => $locked->access_version + 1,
-            'remember_token' => null,
-        ])->save();
+        User::lockForUpdate()->findOrFail($member->id)->replacePassword($password);
     }, 3);
     $this->info('Password changed. The member will need to sign in again.');
 

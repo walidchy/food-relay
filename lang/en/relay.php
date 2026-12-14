@@ -10,6 +10,7 @@ return [
     'invitation_sign_out' => 'Sign out of your current account before accepting this invitation.',
     'change_own_access' => 'Use another coordinator account to change your access.',
     'password_bytes' => 'The password is too long for the characters used.',
+    'current_password_invalid' => 'The current password is incorrect.',
     'donation_already_cancelled' => 'This donation has already been canceled.',
     'donation_cancel_after_collection' => 'Only donations awaiting collection can be canceled.',
     'donation_conflict' => 'This request already created a different donation.',

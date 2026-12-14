@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [SessionController::class, 'destroy']);
     Route::prefix('api')->middleware(RequireCurrentAccess::class)->group(function () {
         Route::get('/workspace', [DonationController::class, 'workspace']);
+        Route::post('/account/password', [SessionController::class, 'changePassword'])->middleware('throttle:6,1,account-password');
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::get('/notifications/unread', [NotificationController::class, 'unread']);
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);

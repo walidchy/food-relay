@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\RequireCurrentAccess;
+use App\Models\User;
+use App\Rules\AccountPassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class SessionController extends Controller
@@ -34,5 +38,33 @@ class SessionController extends Controller
         $request->session()->regenerateToken();
 
         return response()->json(['csrf' => $request->session()->token()]);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $fields = $request->validate([
+            'current_password' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'min:12', 'confirmed', 'different:current_password', new AccountPassword],
+        ]);
+
+        $version = DB::transaction(function () use ($request, $fields) {
+            $member = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_if(
+                $member->disabled_at !== null || $member->access_version !== (int) $request->session()->get(RequireCurrentAccess::SESSION_KEY, 0),
+                409,
+                __('relay.session_access_changed'),
+            );
+            if (! Hash::check($fields['current_password'], $member->password)) {
+                throw ValidationException::withMessages(['current_password' => __('relay.current_password_invalid')]);
+            }
+            $member->replacePassword($fields['password']);
+
+            return $member->access_version;
+        }, 3);
+
+        $request->session()->regenerate(true);
+        $request->session()->put(RequireCurrentAccess::SESSION_KEY, $version);
+
+        return response()->json(['csrf' => $request->session()->token()])->header('Cache-Control', 'no-store');
     }
 }

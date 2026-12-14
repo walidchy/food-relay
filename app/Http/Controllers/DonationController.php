@@ -30,7 +30,12 @@ class DonationController extends Controller
         $clock = now(config('relay.pickup_timezone'));
 
         return response()->json([
-            'user' => ['name' => $request->user()->name, 'role' => $organization->kind, 'organization' => $organization->name],
+            'user' => [
+                'name' => $request->user()->name,
+                'email' => $request->user()->email,
+                'role' => $organization->kind,
+                'organization' => $organization->name,
+            ],
             'network' => DB::table('networks')->where('id', $organization->network_id)->value('name'),
             'partners' => $partners,
             'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),

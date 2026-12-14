@@ -2,6 +2,7 @@
 
 return [
     'invalid_credentials' => 'L’adresse e-mail ou le mot de passe est incorrect.',
+    'current_password_invalid' => 'Le mot de passe actuel est incorrect.',
     'session_access_changed' => 'L’accès à l’espace a changé. Reconnectez-vous.',
     'partner_name_taken' => 'Une organisation porte déjà ce nom avec un autre rôle.',
     'email_in_use' => 'Cette adresse e-mail appartient déjà à un compte.',

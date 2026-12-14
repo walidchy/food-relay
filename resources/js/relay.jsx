@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight, ArrowUpRight, BarChart3, Bell, Boxes, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
+  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
-import { DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
+import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard from './DispatchBoard';
 import DiscrepancyBoard from './DiscrepancyBoard';
 import PickupBoard from './PickupBoard';
@@ -93,6 +93,7 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
       ['pickups', 'Pickups', CalendarDays], ['dispatch', 'Dispatch', Truck],
       ['discrepancies', 'Discrepancies', CircleAlert], ['team', 'Team', Users], ['reports', 'Reports', BarChart3],
     ] : []),
+    ['account', 'Account', KeyRound],
   ];
   return (
     <aside className="sidebar">
@@ -116,6 +117,20 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
 function Status({ type }) {
   const { t } = useLocale();
   return <span className={'status status-' + type}>{t(statuses[type])}</span>;
+}
+
+function AccountPanel({ user, onPasswordChanged }) {
+  const { t } = useLocale();
+  return <section className="donations-panel account-panel" aria-label={t('Account')}>
+    <div className="account-identity"><strong>{user.name}</strong><p>{user.email}</p></div>
+    <h2>{t('Change password')}</h2>
+    <p>{t('Use at least 12 characters. Changing your password signs you out of other sessions.')}</p>
+    <ActionForm path="/api/account/password" text="Save password" onSaved={onPasswordChanged}>
+      <Field label="Current password"><input name="current_password" type="password" autoComplete="current-password" required /></Field>
+      <Field label="New password"><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></Field>
+      <Field label="Confirm new password"><input name="password_confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></Field>
+    </ActionForm>
+  </section>;
 }
 
 function Overview({ donations, filter, dispatchCount, discrepancyCount, onDispatch, onPickups, onDiscrepancies }) {
@@ -269,6 +284,7 @@ function Workspace({ data, refresh, onLogout }) {
     team: ['Team', 'Manage organizations, invitations and workspace access.'],
     reports: ['Reports', 'Review quantities, deliveries and open discrepancies for a selected period.'],
     inbox: ['Notifications', 'Pickup, dispatch and receipt updates for your workspace.'],
+    account: ['Account', 'Manage your sign-in details.'],
   }[view];
 
   useEffect(() => {
@@ -293,7 +309,7 @@ function Workspace({ data, refresh, onLogout }) {
   }, [selectedId, detailRevision]);
 
   const reset = () => { setStatus(''); setSearch(''); };
-  const navigate = (target) => { setView(target); reset(); };
+  const navigate = (target) => { setView(target); setMessage(''); reset(); };
   const open = (id) => {
     const url = new URL(window.location.href);
     url.searchParams.set('donation', id);
@@ -378,6 +394,8 @@ function Workspace({ data, refresh, onLogout }) {
             <DispatchBoard deliveries={dispatches} onOpen={open} onDispatched={reload} onRefresh={refresh} />
           ) : view === 'discrepancies' ? (
             <DiscrepancyBoard deliveries={discrepancies} onOpen={open} onResolved={reload} onRefresh={refresh} />
+          ) : view === 'account' ? (
+            <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
             {view === 'overview' && <Overview donations={donations}
               filter={(value) => { setSearch(''); setStatus(value); setView('donations'); }}

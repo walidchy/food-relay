@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\RequireCurrentAccess;
 use App\Models\Invitation;
 use App\Models\User;
-use Closure;
+use App\Rules\AccountPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,11 +34,7 @@ class InvitationController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
             'name' => ['required', 'string', 'max:120'],
-            'password' => ['required', 'string', 'min:12', 'confirmed', function (string $attribute, mixed $value, Closure $fail) {
-                if (is_string($value) && strlen($value) > 72) {
-                    $fail(__('relay.password_bytes'));
-                }
-            }],
+            'password' => ['required', 'string', 'min:12', 'confirmed', new AccountPassword],
         ]);
 
         $member = DB::transaction(function () use ($data) {

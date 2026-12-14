@@ -82,6 +82,8 @@ php artisan relay:member coordinator@example.org --name="Network Coordinator" --
 
 Sign in with that account and use **Team** to add partners and invite members. An operator with host access can recover a password with `php artisan relay:password member@example.org`. The command prompts for the password and invalidates the member’s previous sessions.
 
+Signed-in members can open **Account** to change their password. The current session stays active and other sessions must sign in again.
+
 For a hosted pilot, configure the application with `APP_ENV=production`, `APP_DEBUG=false`, an HTTPS `APP_URL`, `SESSION_SECURE_COOKIE=true` and a dedicated PostgreSQL database. Serve Laravel from the `public/` directory and run the migrations before opening access to users. [Laravel deployment guide](https://laravel.com/docs/12.x/deployment)
 
 ## Development
