@@ -428,6 +428,30 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('errors.quantity.0', 'Il reste 1 caisse à attribuer.');
     }
 
+    public function test_pickup_and_dispatch_contact_details_are_scoped_to_the_responsible_roles(): void
+    {
+        $this->donor->organization->update(['address' => 'Market main office', 'contact_phone' => '+212 612 345 678']);
+        $this->firstSite->organization->update(['address' => 'First depot', 'contact_phone' => '+212 612 345 679']);
+        $this->secondSite->organization->update(['address' => 'Second depot', 'contact_phone' => '+212 612 345 680']);
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('pickups.0.pickup_address', 'Fictional pickup point')
+            ->assertJsonPath('pickups.0.donor_contact.contact_phone', '+212 612 345 678');
+        $this->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 25))->assertCreated();
+        $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 15))->assertCreated();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(2, 'dispatches')
+            ->assertJsonFragment(['address' => 'First depot'])->assertJsonFragment(['address' => 'Second depot']);
+
+        $this->actingAs($this->donor)->getJson($path)->assertOk()
+            ->assertJsonMissingPath('allocations')->assertJsonMissingPath('donor_contact');
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()->assertJsonMissingPath('donor_contact')
+            ->assertJsonCount(1, 'allocations')->assertJsonPath('allocations.0.receiver_contact.address', 'First depot')
+            ->assertJsonMissingExact(['contact_phone' => '+212 612 345 680']);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches')->assertJsonCount(0, 'pickups');
+    }
+
     private function announcement(array $overrides = []): array
     {
         return $overrides + [

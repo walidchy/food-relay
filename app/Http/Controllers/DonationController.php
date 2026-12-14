@@ -558,6 +558,9 @@ class DonationController extends Controller
                 $result['cancelled_at'] = $donation->cancelled_at;
                 $result['cancellation_note'] = $donation->cancellation_note;
                 $result['collection_version'] = $donation->collection_version;
+                if ($organization->kind === 'coordinator') {
+                    $result['donor_contact'] = $donation->donor->contactDetails();
+                }
             }
         }
 
@@ -568,6 +571,7 @@ class DonationController extends Controller
                 'cancelled_at', 'cancellation_note', 'receipt_version', 'receipt_correction_note',
             ]) + [
                 'receiver' => $item->receiver->name,
+                'receiver_contact' => $item->receiver->contactDetails(),
                 'awaiting_dispatch' => $item->awaitingDispatch(),
                 'can_correct_receipt' => $item->canCorrectReceipt(),
                 'unresolved_quantity' => $item->unresolvedQuantity(),
@@ -596,6 +600,7 @@ class DonationController extends Controller
 
             return $donation->only(['id', 'product', 'unit', 'offered_quantity', 'pickup_address']) + [
                 'donor' => $donation->donor->name,
+                'donor_contact' => $donation->donor->contactDetails(),
                 'pickup' => $pickup,
                 'phase' => $phase,
             ];
@@ -611,6 +616,7 @@ class DonationController extends Controller
                 'donation_id' => $donation->id,
                 'product' => $donation->product,
                 'receiver' => $item->receiver->name,
+                'receiver_contact' => $item->receiver->contactDetails(),
                 'quantity' => $item->quantity,
                 'unit' => $donation->unit,
                 'awaiting_dispatch' => $item->awaitingDispatch(),

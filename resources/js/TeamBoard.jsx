@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link2, Plus } from 'lucide-react';
 import { ActionForm, Field, RelayDialog } from './RelayForms';
+import PartnerContact from './PartnerContact';
 import { useLocale } from './RelayLocale';
 import { relayRequest, roleNames } from './relay-data';
 
@@ -28,14 +29,37 @@ function InvitationLink({ invitation }) {
   </div>;
 }
 
-function TeamRows({ view, team, onChange }) {
+function PartnerRow({ partner, onChange }) {
+  const { t } = useLocale();
+  const { id, name, kind, contact_version: version } = partner;
+  return <li className="team-row">
+    <div className="team-identity"><strong>{name}</strong></div>
+    <span className="status">{t(roleNames[kind])}</span>
+    {kind !== 'coordinator' && <>
+      <PartnerContact contact={partner} />
+      <details className="dispatch-action team-row-action partner-edit">
+        <summary>{t('Edit contact details')}</summary>
+        <ActionForm key={version} path={'/api/team/organizations/' + id + '/contact'} text="Save contact details" onSaved={onChange}>
+          <input name="version" value={version} type="hidden" readOnly />
+          <Field label="Site address"><input name="address" maxLength={255} defaultValue={partner.address ?? ''} /></Field>
+          <div className="form-pair">
+            <Field label="Contact person"><input name="contact_name" maxLength={120} defaultValue={partner.contact_name ?? ''} /></Field>
+            <Field label="Contact phone"><input name="contact_phone" type="tel" maxLength={40} defaultValue={partner.contact_phone ?? ''} /></Field>
+          </div>
+          <Field label="Handoff instructions"><textarea name="handoff_instructions" rows={2} maxLength={500} defaultValue={partner.handoff_instructions ?? ''} /></Field>
+        </ActionForm>
+      </details>
+    </>}
+  </li>;
+}
+
+function TeamRows({ view, team, onChange, onContactSaved }) {
   const { t, displayDate } = useLocale();
 
   if (view === 'organizations') {
-    return <ul className="team-list">{team.organizations.map(({ id, name, kind }) => <li key={id} className="team-row">
-      <div className="team-identity"><strong>{name}</strong></div>
-      <span className="status">{t(roleNames[kind])}</span>
-    </li>)}</ul>;
+    return <ul className="team-list">{team.organizations.map((partner) => (
+      <PartnerRow key={partner.id} partner={partner} onChange={onContactSaved} />
+    ))}</ul>;
   }
   if (view === 'members') {
     return <ul className="team-list">{team.members.map(({ id, name, email, organization, role, disabled }) => (
@@ -91,11 +115,14 @@ export default function TeamBoard({ onPartnersChanged }) {
   }, [revision]);
 
   const reload = () => { setError(''); setRevision((value) => value + 1); };
+  const syncPartners = async () => {
+    reload();
+    try { await onPartnersChanged(); } catch (failure) { setError(failure.message); }
+  };
   const addPartner = async () => {
     setDialog('');
     setView('organizations');
-    reload();
-    try { await onPartnersChanged(); } catch (failure) { setError(failure.message); }
+    await syncPartners();
   };
   const showLink = (created) => {
     setInvitation(created);
@@ -121,7 +148,7 @@ export default function TeamBoard({ onPartnersChanged }) {
       </div>
     </div>
     {error && <div className="error-note team-error" role="alert">{t(error)} <button type="button" className="button secondary" onClick={reload}>{t('Try again')}</button></div>}
-    {team ? <TeamRows view={view} team={team} onChange={reload} /> : !error && <p className="empty-state" role="status">{t('Loading team…')}</p>}
+    {team ? <TeamRows view={view} team={team} onChange={reload} onContactSaved={syncPartners} /> : !error && <p className="empty-state" role="status">{t('Loading team…')}</p>}
 
     {dialog && <RelayDialog title={t({ organization: 'Add partner', invite: 'Invite member', link: 'Invitation link' }[dialog])} onClose={close}>
       <div className="dialog-body">

@@ -19,7 +19,9 @@ class TeamController extends Controller
     public function index(Request $request): JsonResponse
     {
         $network = $this->organization($request, ['coordinator'])->network_id;
-        $organizations = Organization::where('network_id', $network)->orderBy('name')->get(['id', 'name', 'kind']);
+        $organizations = Organization::where('network_id', $network)->orderBy('name')->get([
+            'id', 'name', 'kind', 'address', 'contact_name', 'contact_phone', 'handoff_instructions', 'contact_version',
+        ]);
         $members = $this->members($network)->with('organization:id,name,kind')->orderBy('name')
             ->get(['id', 'name', 'email', 'organization_id', 'disabled_at'])
             ->map(fn (User $member) => [
@@ -103,6 +105,32 @@ class TeamController extends Controller
             'token' => $token,
             'expires_at' => $invitation->expires_at,
         ], 201)->header('Cache-Control', 'no-store');
+    }
+
+    public function updateContact(Request $request, int $id): JsonResponse
+    {
+        $network = $this->organization($request, ['coordinator'])->network_id;
+        $data = $request->validate([
+            'address' => ['present', 'nullable', 'string', 'max:255'],
+            'contact_name' => ['present', 'nullable', 'string', 'max:120'],
+            'contact_phone' => ['present', 'nullable', 'string', 'max:40', 'regex:/\A\+?(?:[(). -]*[0-9]){5,20}[(). -]*\z/'],
+            'handoff_instructions' => ['present', 'nullable', 'string', 'max:500'],
+            'version' => ['required', 'integer', 'between:0,2147483646'],
+        ]);
+        $version = (int) $data['version'];
+        unset($data['version']);
+
+        DB::transaction(function () use ($request, $network, $id, $data, $version) {
+            $this->lockNetwork($request, $network);
+            $partner = Organization::where('network_id', $network)->whereIn('kind', ['donor', 'receiver'])->findOrFail($id);
+            if ($partner->contactDetails() === $data) {
+                return;
+            }
+            abort_unless($partner->contact_version === $version, 409, __('relay.contact_changed'));
+            $partner->update($data + ['contact_version' => $version + 1]);
+        }, 3);
+
+        return response()->json(['id' => $id]);
     }
 
     public function revoke(Request $request, int $id): JsonResponse

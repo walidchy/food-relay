@@ -310,6 +310,13 @@ tbody tr:hover { background: #f8fbf8; }
 .team-row-action { flex: 0 1 11rem; }
 .team-row-action[open] { flex-basis: 100%; }
 .team-row-action .action-form { padding-top: .15rem; }
+.partner-contact { display: grid; gap: .35rem; margin: .55rem 0; font-size: .85rem; overflow-wrap: anywhere; }
+.partner-contact div { display: grid; gap: .1rem; }
+.partner-contact dt { color: var(--muted); }
+.partner-contact dd { margin: 0; white-space: pre-wrap; }
+.partner-contact a { color: #155c40; text-underline-offset: .15em; }
+.team-row > .partner-contact { margin: 0; flex-basis: 100%; }
+.partner-edit { flex-basis: 100%; }
 .team-invite-link, .invite-panel { display: grid; gap: .8rem; justify-items: start; }
 .team-invite-link .field { width: 100%; }
 .invite-page { width: min(100% - 1.5rem, 30rem); margin: clamp(1rem, 7vh, 4rem) auto; }

@@ -5,6 +5,7 @@ return [
     'current_password_invalid' => 'Le mot de passe actuel est incorrect.',
     'session_access_changed' => 'L’accès à l’espace a changé. Reconnectez-vous.',
     'partner_name_taken' => 'Une organisation porte déjà ce nom avec un autre rôle.',
+    'contact_changed' => 'Ces coordonnées ont été modifiées. Rouvrez l’équipe avant de les modifier à nouveau.',
     'email_in_use' => 'Cette adresse e-mail appartient déjà à un compte.',
     'invitation_exists' => 'Une invitation est déjà active pour cette adresse. Révoquez-la pour créer un nouveau lien.',
     'invitation_unavailable' => 'Cette invitation n’est plus disponible.',

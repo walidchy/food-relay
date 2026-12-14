@@ -71,6 +71,13 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await nav(coordinator, 'Team').click();
       await addPartner(coordinator, 'Browser Market', 'donor');
       await addPartner(coordinator, 'Browser Kitchen', 'receiver');
+      const kitchen = coordinator.getByRole('listitem').filter({ hasText: 'Browser Kitchen' });
+      const contact = await openForm(kitchen, 'Edit contact details');
+      await field(contact, 'Site address').fill('Kitchen side entrance');
+      await field(contact, 'Contact phone').fill('+212 612 345 678');
+      await field(contact, 'Handoff instructions').fill('Ring the loading-bay bell.');
+      await button(contact, 'Save contact details').click();
+      await expect(kitchen.getByText('Kitchen side entrance', { exact: true })).toBeVisible();
       await invite(coordinator, donor, 'Browser Donor', 'donor@example.test', 'Browser Market · Donor');
       await invite(coordinator, receiver, 'Browser Receiver', 'receiver@example.test', 'Browser Kitchen · Receiving site');
       await expect(nav(receiver, 'Team')).toHaveCount(0);
@@ -128,6 +135,8 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await button(detail, 'Close dialog').click();
       await nav(coordinator, 'Dispatch').click();
       const delivery = coordinator.getByRole('article').filter({ hasText: product });
+      await expect(delivery.getByText('Kitchen side entrance', { exact: true })).toBeVisible();
+      await expect(delivery.getByRole('link', { name: '+212 612 345 678' })).toHaveAttribute('href', 'tel:+212612345678');
       const departure = await openForm(delivery, 'Confirm departure');
       await field(departure, 'Handoff note (optional)').fill('Use the side door.');
       await button(departure, 'Confirm departure').click();
@@ -136,6 +145,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
 
     await test.step('Record a receipt on mobile and correct the quantity', async () => {
       const detail = await openNotification(receiver, 'Departure confirmed');
+      await expect(detail.getByText('Ring the loading-bay bell.', { exact: true })).toBeVisible();
       const receipt = await openForm(detail, 'Record receipt');
       await field(receipt, 'Received quantity').fill('40');
       await field(receipt, 'Receipt note (optional)').fill('Counted forty at the side door.');

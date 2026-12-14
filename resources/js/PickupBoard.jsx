@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import QueueControls from './QueueControls';
+import PartnerContact from './PartnerContact';
 import { useLocale } from './RelayLocale';
 import { donationReference, pickupWindow } from './relay-data';
 
@@ -22,7 +23,7 @@ export default function PickupBoard({ pickups, timezone, onOpen, onRefresh }) {
       <CalendarDays size={24} aria-hidden="true" />
       <p>{t(pickups.length ? 'No pickups match this filter.' : 'No pickups are waiting to be collected.')}</p>
     </div> : <div className="dispatch-grid">
-      {visible.map(({ id, product, donor, pickup_address: address, offered_quantity: quantity, unit, pickup, phase }) => (
+      {visible.map(({ id, product, donor, donor_contact: contact, pickup_address: address, offered_quantity: quantity, unit, pickup, phase }) => (
         <article className="dispatch-card" key={id}>
           <div className="delivery-header">
             <div><h2>{product}</h2><p>{donationReference(id)} · {donor}</p></div>
@@ -34,6 +35,7 @@ export default function PickupBoard({ pickups, timezone, onOpen, onRefresh }) {
             <div><dt>{t('Offered quantity')}</dt><dd>{qty(quantity, unit)}</dd></div>
           </dl>
           <p className="pickup-card-address">{address}</p>
+          <PartnerContact contact={contact} showAddress={false} />
           <button type="button" className="button secondary" onClick={() => onOpen(id)}>
             {t('View donation')}<ArrowRight size={16} aria-hidden="true" />
           </button>

@@ -22,6 +22,8 @@ Coordinators can correct a collected quantity or a recorded receipt with a reaso
 
 In **Team**, coordinators can add donor and receiving organizations, generate invitation links and manage member access. Invitation links expire after 48 hours and are consumed when the account is created. The coordinator copies the link and shares it with the person invited. Suspending a member invalidates their sessions.
 
+Coordinators can save a site address, contact name, phone number and handoff instructions for each partner. Pickup cards use the address recorded on the donation and show the donor's operational contact. Dispatch cards show the receiving site's details. Receiving site members can see the details of their own site on their deliveries.
+
 A donor or coordinator can cancel a donation before collection and record a reason. Canceled donations remain in the history and CSV and leave the pickup agenda.
 
 Open **Reports** to review an inclusive pickup date range. The dashboard uses the confirmed pickup date when available and shows the current collection, delivery and discrepancy totals for those donations. Quantities stay separate by unit and are grouped by receiving site and by week or month. Canceled donations are counted separately. The CSV uses the same pickup date range.

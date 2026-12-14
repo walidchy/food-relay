@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id');
         Route::get('/team', [TeamController::class, 'index']);
         Route::post('/team/organizations', [TeamController::class, 'createPartner']);
+        Route::post('/team/organizations/{id}/contact', [TeamController::class, 'updateContact'])->whereNumber('id');
         Route::post('/team/invitations', [TeamController::class, 'invite']);
         Route::post('/team/invitations/{id}/revoke', [TeamController::class, 'revoke'])->whereNumber('id');
         Route::post('/team/members/{id}/access', [TeamController::class, 'changeAccess'])->whereNumber('id');

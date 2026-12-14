@@ -4,6 +4,7 @@ return [
     'invalid_credentials' => 'The email or password is incorrect.',
     'session_access_changed' => 'Workspace access changed. Sign in again.',
     'partner_name_taken' => 'An organization with this name already has a different role.',
+    'contact_changed' => 'Someone changed these contact details. Reopen Team before editing them again.',
     'email_in_use' => 'This email already belongs to an account.',
     'invitation_exists' => 'There is already an active invitation for this email. Revoke it to make a new link.',
     'invitation_unavailable' => 'This invitation is no longer available.',

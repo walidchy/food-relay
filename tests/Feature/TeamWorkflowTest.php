@@ -144,6 +144,33 @@ class TeamWorkflowTest extends TestCase
         $this->getJson('/api/workspace')->assertOk()->assertJsonPath('user.role', 'donor');
     }
 
+    public function test_only_the_network_coordinator_can_update_partner_contact_details(): void
+    {
+        $foreign = DB::table('networks')->insertGetId(['name' => 'Outside network']);
+        $outsider = $this->member($foreign, 'Outside coordination', 'coordinator');
+        $path = '/api/team/organizations/'.$this->donor->organization_id.'/contact';
+        $details = [
+            'version' => 0, 'address' => 'Market loading bay', 'contact_name' => 'Market dispatcher',
+            'contact_phone' => '+212 612 345 678', 'handoff_instructions' => 'Wait by the outer gate.',
+        ];
+        $this->actingAs($this->donor)->postJson($path, $details)->assertForbidden();
+        $this->actingAs($outsider)->postJson($path, $details)->assertNotFound();
+        $this->actingAs($this->coordinator)->postJson($path, ['contact_phone' => 'invalid'] + $details)
+            ->assertUnprocessable()->assertJsonValidationErrors('contact_phone');
+        $this->postJson($path, $details)->assertOk();
+        $this->postJson($path, $details)->assertOk();
+        $this->postJson($path, ['contact_name' => 'Different contact'] + $details)->assertConflict();
+        $team = $this->getJson('/api/team')->assertOk();
+        $partner = collect($team->json('organizations'))->firstWhere('id', $this->donor->organization_id);
+        $this->assertSame('Market dispatcher', $partner['contact_name']);
+        $this->assertSame(1, $partner['contact_version']);
+
+        $this->postJson($path, [
+            'version' => 1, 'address' => null, 'contact_name' => null, 'contact_phone' => null, 'handoff_instructions' => null,
+        ])->assertOk();
+        $this->assertDatabaseHas('organizations', ['id' => $this->donor->organization_id, 'contact_phone' => null, 'contact_version' => 2]);
+    }
+
     private function member(int $network, string $name, string $role): User
     {
         $organization = Organization::create(['name' => $name, 'kind' => $role, 'network_id' => $network]);

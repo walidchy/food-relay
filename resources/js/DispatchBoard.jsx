@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Truck } from 'lucide-react';
 import QueueControls from './QueueControls';
 import { DispatchControl } from './RelayForms';
+import PartnerContact from './PartnerContact';
 import { useLocale } from './RelayLocale';
 import { donationReference } from './relay-data';
 
@@ -32,6 +33,7 @@ export default function DispatchBoard({ deliveries, onOpen, onDispatched, onRefr
           <div><dt>{t('Receiving site')}</dt><dd>{delivery.receiver}</dd></div>
           <div><dt>{t('Quantity')}</dt><dd>{qty(delivery.quantity, delivery.unit)}</dd></div>
         </dl>
+        <PartnerContact contact={delivery.receiver_contact} />
         {delivery.dispatched_at && <p className="delivery-note">
           {t('Dispatched {date}', { date: displayDate(delivery.dispatched_at, true) })}
         </p>}

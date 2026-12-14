@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, X } from 'lucide-react';
 import { actions, pickupWindow, relayRequest, resolutions } from './relay-data';
 import { useLocale } from './RelayLocale';
+import PartnerContact from './PartnerContact';
 
 export function RelayDialog({ title, onClose, children }) {
   const { t } = useLocale();
@@ -181,6 +182,7 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
             : t(statusLabels[status])}
         </span>
       </div>
+      {!cancelled && <PartnerContact contact={allocation.receiver_contact} />}
       {allocation.dispatched_at && <p className="delivery-note">
         {t('Dispatched {date}', { date: displayDate(allocation.dispatched_at, true) })} {allocation.dispatch_note}
       </p>}
@@ -268,6 +270,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
     <div className="donation-detail">
       <p className="detail-subtitle">{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
       {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
+      <PartnerContact contact={d.donor_contact} showAddress={false} />
       {d.cancelled_at && <p className="cancellation-notice">{t('Donation canceled')} · {d.cancellation_note}</p>}
       {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null && !d.cancelled_at}
         today={pickupToday} timezone={pickupTimezone} onSaved={onSaved} />}
