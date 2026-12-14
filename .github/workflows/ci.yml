@@ -58,6 +58,10 @@ jobs:
           DB_USERNAME: relay_ci
           DB_PASSWORD: food_relay_ci_only
         run: php artisan test
+      - name: Test the browser workflow
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser
       - name: Smoke test Docker Compose
         env:
           DB_PASSWORD: food_relay_compose_ci_only

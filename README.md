@@ -99,6 +99,13 @@ php artisan test
 
 Tests default to an isolated in-memory SQLite database. For PostgreSQL verification, set `DB_CONNECTION=pgsql` and point the `DB_*` variables at an **empty, dedicated test database**. The tests manage that database with Laravel's `RefreshDatabase` trait.
 
-GitHub Actions builds the frontend, runs the tests on both databases and starts the Docker Compose stack to check migration and HTTP startup.
+Run the browser test after building the frontend. It creates a temporary SQLite database, provisions the first coordinator, and exercises a donation across three accounts. Port 8214 is used for the temporary app.
+
+```sh
+npx playwright install chromium
+npm run test:browser
+```
+
+GitHub Actions builds the frontend, runs the tests on both databases, checks the browser workflow and starts the Docker Compose stack to check migration and HTTP startup.
 
 Food Relay is licensed under the [MIT License](LICENSE).

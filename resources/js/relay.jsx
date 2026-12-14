@@ -273,6 +273,7 @@ function Workspace({ data, refresh, onLogout }) {
   const [newDonation, setNewDonation] = useState(false);
   const [message, setMessage] = useState('');
   const [detailRevision, reviseDetail] = useState(0);
+  const [inboxRevision, reviseInbox] = useState(0);
   const { count: unread, apply: applyUnread } = useNotificationCount();
   const coordinator = user.role === 'coordinator';
   const pageHeading = {
@@ -309,7 +310,12 @@ function Workspace({ data, refresh, onLogout }) {
   }, [selectedId, detailRevision]);
 
   const reset = () => { setStatus(''); setSearch(''); };
-  const navigate = (target) => { setView(target); setMessage(''); reset(); };
+  const navigate = (target) => {
+    if (target === 'inbox' && view === 'inbox') reviseInbox((value) => value + 1);
+    setView(target);
+    setMessage('');
+    reset();
+  };
   const open = (id) => {
     const url = new URL(window.location.href);
     url.searchParams.set('donation', id);
@@ -385,7 +391,7 @@ function Workspace({ data, refresh, onLogout }) {
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
           </header>
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
-          {view === 'inbox' ? <NotificationPanel unreadCount={unread} onCount={applyUnread} onOpen={open} />
+          {view === 'inbox' ? <NotificationPanel key={inboxRevision} unreadCount={unread} onCount={applyUnread} onOpen={open} />
           : view === 'reports' ? <ReportPanel /> : view === 'team' ? (
             <TeamBoard onPartnersChanged={refresh} />
           ) : view === 'pickups' ? (

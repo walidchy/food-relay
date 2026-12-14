@@ -1,0 +1,193 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+const password = 'BrowserFixturePassword2026!';
+const product = 'Browser vegetables';
+const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true });
+const button = (target, name) => target.getByRole('button', { name, exact: true });
+const field = (target, name) => target.getByLabel(name, { exact: true });
+const dialog = (page) => page.getByRole('dialog');
+const size = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function signIn(page, email) {
+  await page.goto('/');
+  await field(page, 'Email').fill(email);
+  await field(page, 'Password').fill(password);
+  await button(page, 'Sign in').click();
+  await expect(page.getByRole('heading', { name: 'Donation overview' })).toBeVisible();
+}
+
+async function addPartner(page, organization, role) {
+  await button(page, 'Add partner').click();
+  await field(dialog(page), 'Organization name').fill(organization);
+  await field(dialog(page), 'Role').selectOption(role);
+  await button(dialog(page), 'Create partner').click();
+  await expect(page.getByText(organization, { exact: true })).toBeVisible();
+}
+
+async function invite(coordinator, recipient, name, email, organization) {
+  await button(coordinator, 'Invite member').click();
+  const invitation = dialog(coordinator);
+  await field(invitation, 'Email').fill(email);
+  await field(invitation, 'Organization').selectOption({ label: organization });
+  await button(invitation, 'Create invitation link').click();
+  await expect(field(invitation, 'Invitation link')).toBeVisible();
+  const link = await field(invitation, 'Invitation link').inputValue();
+  await button(invitation, 'Close dialog').click();
+  await recipient.goto(link);
+  await expect(recipient.getByText(email, { exact: true })).toBeVisible();
+  await field(recipient, 'Full name').fill(name);
+  await field(recipient, 'Password').fill(password);
+  await field(recipient, 'Confirm password').fill(password);
+  await button(recipient, 'Create account').click();
+  await expect(recipient.getByRole('heading', { name: 'Donation overview' })).toBeVisible();
+}
+
+async function openNotification(page, action) {
+  await button(page, 'Notifications').click();
+  await page.getByRole('button', { name: new RegExp(action + '.*' + product) }).click();
+  const detail = dialog(page);
+  await expect(detail.getByRole('heading', { name: product, exact: true })).toBeVisible();
+  return detail;
+}
+
+async function openForm(target, name) {
+  const summary = target.locator('summary').and(target.getByText(name, { exact: true }));
+  await summary.click();
+  return summary.locator('..').locator('form');
+}
+
+test('a new workspace can onboard partners and reconcile a donation', async ({ browser, page: coordinator, baseURL }) => {
+  const donor = await browser.newPage({ baseURL, locale: 'en-US' });
+  const receiver = await browser.newPage({ baseURL, locale: 'en-US', viewport: { width: 320, height: 780 } });
+  const previousSession = await browser.newPage({ baseURL, locale: 'en-US' });
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca', dateStyle: 'short' })
+    .format(Date.now() + 86_400_000);
+
+  try {
+    await test.step('Create partners and accept single-use invitations', async () => {
+      await signIn(coordinator, 'coordinator@example.test');
+      await expect(coordinator.getByText('Fictional demo data', { exact: true })).toHaveCount(0);
+      await nav(coordinator, 'Team').click();
+      await addPartner(coordinator, 'Browser Market', 'donor');
+      await addPartner(coordinator, 'Browser Kitchen', 'receiver');
+      await invite(coordinator, donor, 'Browser Donor', 'donor@example.test', 'Browser Market · Donor');
+      await invite(coordinator, receiver, 'Browser Receiver', 'receiver@example.test', 'Browser Kitchen · Receiving site');
+      await expect(nav(receiver, 'Team')).toHaveCount(0);
+      expect(await size(receiver)).toBe(true);
+    });
+
+    await test.step('Change a password and invalidate an older session', async () => {
+      await signIn(previousSession, 'receiver@example.test');
+      await nav(receiver, 'Account').click();
+      await field(receiver, 'Current password').fill(password);
+      await field(receiver, 'New password').fill('BrowserChangedPassword2026!');
+      await field(receiver, 'Confirm new password').fill('BrowserChangedPassword2026!');
+      await button(receiver, 'Save password').click();
+      await expect(receiver.getByText('Password updated.', { exact: true })).toBeVisible();
+      await previousSession.reload();
+      await expect(previousSession.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
+    });
+
+    await test.step('Announce, schedule and collect the donation', async () => {
+      await button(donor, 'New donation').click();
+      const announce = dialog(donor);
+      await field(announce, 'Product').fill(product);
+      await field(announce, 'Offered quantity').fill('50');
+      await field(announce, 'Pickup date').fill(date);
+      await field(announce, 'Pickup address').fill('Fictional pickup address');
+      await button(announce, 'Announce donation').click();
+      await expect(dialog(donor).getByRole('heading', { name: product, exact: true })).toBeVisible();
+
+      const detail = await openNotification(coordinator, 'Donation announced');
+      const schedule = await openForm(detail, 'Confirm pickup schedule');
+      await field(schedule, 'Start time').fill('09:00');
+      await field(schedule, 'End time').fill('10:30');
+      await button(schedule, 'Save pickup schedule').click();
+      await expect(detail.getByText('09:00–10:30', { exact: true })).toBeVisible();
+      await button(detail, 'Confirm collection').click();
+      const correction = await openForm(detail, 'Correct collection');
+      await field(correction, 'Collected quantity').fill('48');
+      await field(correction, 'Correction reason').fill('Two crates stayed with the donor.');
+      await button(correction, 'Save correction').click();
+      await expect(detail.getByText('Changed from 50 crates to 48 crates.', { exact: true })).toBeVisible();
+    });
+
+    await test.step('Allocate, account for unallocated food and dispatch', async () => {
+      const detail = dialog(coordinator);
+      await field(detail, 'Receiving site').selectOption({ label: 'Browser Kitchen' });
+      await field(detail, 'Allocation quantity').fill('43');
+      await button(detail, 'Allocate delivery').click();
+      await expect(detail.getByText('43 crates allocated', { exact: true })).toBeVisible();
+      const unallocated = await openForm(detail, 'Account for unallocated food');
+      await field(unallocated, 'Quantity').fill('5');
+      await field(unallocated, 'Outcome').selectOption('returned');
+      await field(unallocated, 'Outcome note').fill('Five crates returned before dispatch.');
+      await button(unallocated, 'Save outcome').click();
+      await expect(detail.getByText('Five crates returned before dispatch.', { exact: true })).toBeVisible();
+      await button(detail, 'Close dialog').click();
+      await nav(coordinator, 'Dispatch').click();
+      const delivery = coordinator.getByRole('article').filter({ hasText: product });
+      const departure = await openForm(delivery, 'Confirm departure');
+      await field(departure, 'Handoff note (optional)').fill('Use the side door.');
+      await button(departure, 'Confirm departure').click();
+      await expect(coordinator.getByText('No deliveries are ready to dispatch.', { exact: true })).toBeVisible();
+    });
+
+    await test.step('Record a receipt on mobile and correct the quantity', async () => {
+      const detail = await openNotification(receiver, 'Departure confirmed');
+      const receipt = await openForm(detail, 'Record receipt');
+      await field(receipt, 'Received quantity').fill('40');
+      await field(receipt, 'Receipt note (optional)').fill('Counted forty at the side door.');
+      await button(receipt, 'Confirm receipt').click();
+      await expect(detail.getByText('3 crates to resolve', { exact: true })).toBeVisible();
+      expect(await size(receiver)).toBe(true);
+      await button(detail, 'Close dialog').click();
+
+      const coordinatorDetail = await openNotification(coordinator, 'Receipt with a shortage');
+      const correction = await openForm(coordinatorDetail, 'Correct receipt');
+      await field(correction, 'Received quantity').fill('41');
+      await field(correction, 'Correction reason').fill('One crate was counted separately at reception.');
+      await button(correction, 'Save correction').click();
+      await expect(coordinatorDetail.getByText('2 crates to resolve', { exact: true })).toBeVisible();
+      await button(coordinatorDetail, 'Close dialog').click();
+    });
+
+    await test.step('Resolve both outcomes and verify the report and CSV', async () => {
+      await nav(coordinator, 'Discrepancies').click();
+      const delivery = coordinator.getByRole('article').filter({ hasText: product });
+      const resolution = await openForm(delivery, 'Resolve discrepancy');
+      await field(resolution, 'Quantity to resolve').fill('1');
+      await field(resolution, 'Outcome').selectOption('returned');
+      await field(resolution, 'Resolution note').fill('One crate returned.');
+      await button(resolution, 'Save resolution').click();
+      await expect(delivery.getByText('1 crate to resolve', { exact: true })).toBeVisible();
+      await field(resolution, 'Outcome').selectOption('damaged');
+      await field(resolution, 'Resolution note').fill('One crate damaged.');
+      await button(resolution, 'Save resolution').click();
+      await expect(coordinator.getByText('No open delivery discrepancies.', { exact: true })).toBeVisible();
+
+      const detail = await openNotification(receiver, 'Discrepancy resolved');
+      await expect(detail.getByText('2 crates accounted for.', { exact: true })).toBeVisible();
+      await expect(detail.getByText('One crate returned.', { exact: true })).toBeVisible();
+      await expect(detail.getByText('One crate damaged.', { exact: true })).toBeVisible();
+      await button(detail, 'Close dialog').click();
+      await field(receiver, 'Language').selectOption('fr');
+      await expect(nav(receiver, 'Compte')).toBeVisible();
+      expect(await size(receiver)).toBe(true);
+
+      await nav(coordinator, 'Reports').click();
+      await field(coordinator, 'From').fill(date);
+      await field(coordinator, 'To').fill(date);
+      await button(coordinator, 'Apply dates').click();
+      await expect(coordinator.getByText('Unallocated food accounted for', { exact: true })).toBeVisible();
+      const downloaded = coordinator.waitForEvent('download');
+      await coordinator.getByRole('link', { name: 'Download CSV' }).click();
+      const csv = await readFile(await (await downloaded).path(), 'utf8');
+      expect(csv).toContain('Unallocated quantity accounted for');
+      expect(csv).toMatch(/"Browser vegetables".*,crates,50,48,43,41,0,0,closed,0,5/);
+    });
+  } finally {
+    await Promise.all([donor.close(), receiver.close(), previousSession.close()]);
+  }
+});
