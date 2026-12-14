@@ -71,6 +71,23 @@ jobs:
           docker compose exec -T app php artisan migrate --force
           curl --fail --silent --show-error --retry 6 --retry-connrefused http://127.0.0.1:8000/up --output /dev/null
           curl --fail --silent --show-error http://127.0.0.1:8000/ --output /dev/null
+      - name: Verify PostgreSQL backup and restore
+        env:
+          DB_PASSWORD: food_relay_compose_ci_only
+        run: |
+          docker compose exec -T -e FOOD_RELAY_DEMO=true -e FOOD_RELAY_DEMO_PASSWORD=ComposeRestoreFixture2026 app php artisan db:seed --force
+          docker compose exec -T db sh -euc '
+            archive=/tmp/food-relay-verification.dump
+            restored_db=food_relay_restore_ci
+            counts="SELECT (SELECT count(*) FROM donations), (SELECT count(*) FROM donation_events), (SELECT count(*) FROM users)"
+            pg_dump -Fc -U "$POSTGRES_USER" -f "$archive" "$POSTGRES_DB"
+            createdb -U "$POSTGRES_USER" "$restored_db"
+            pg_restore --exit-on-error -U "$POSTGRES_USER" -d "$restored_db" "$archive"
+            original=$(psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$counts")
+            restored=$(psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$restored_db" -c "$counts")
+            test "${restored%%|*}" -gt 0
+            test "$original" = "$restored"
+          '
       - name: Capture Compose logs
         if: failure()
         env:

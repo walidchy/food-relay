@@ -1,5 +1,7 @@
 # Food Relay
 
+[![Food Relay CI](https://github.com/walidchy/food-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/walidchy/food-relay/actions/workflows/ci.yml)
+
 Food Relay is an open-source donation tracker for food rescue organizations. It records what a donor offers, what gets collected, how it gets split between receiving sites, and what each site confirms receiving.
 
 ## What you can do
@@ -68,11 +70,20 @@ Open <http://127.0.0.1:8000>. The sign-in page offers the demo accounts `coordin
 
 ### Docker Compose
 
-Use the same `.env` settings. Generate `APP_KEY` as above, set `DB_PASSWORD`, and configure the optional demo variables.
+Copy `.env.example` to `.env` and set a `DB_PASSWORD`. To generate an application key with Docker, run the command below and put the output in `APP_KEY` with the prefix `base64:`.
 
 ```sh
-docker compose up --build -d
+docker run --rm php:8.4-cli-alpine php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+```
+
+```sh
+docker compose up --build -d --wait
 docker compose exec app php artisan migrate
+```
+
+To load the fictional workspace, set the demo variables described above before starting Compose, then run the seeder.
+
+```sh
 docker compose exec app php artisan db:seed
 ```
 
@@ -87,10 +98,29 @@ php artisan relay:member coordinator@example.org --name="Network Coordinator" --
 ```
 
 Sign in with that account and use **Team** to add partners and invite members. An operator with host access can recover a password with `php artisan relay:password member@example.org`. The command prompts for the password and invalidates the member’s previous sessions.
+With Compose, prefix either Artisan command with `docker compose exec app`.
 
 Signed-in members can open **Account** to change their password. The current session stays active and other sessions must sign in again.
 
 For a hosted pilot, configure the application with `APP_ENV=production`, `APP_DEBUG=false`, an HTTPS `APP_URL`, `SESSION_SECURE_COOKIE=true` and a dedicated PostgreSQL database. Serve Laravel from the `public/` directory and run the migrations before opening access to users. [Laravel deployment guide](https://laravel.com/docs/12.x/deployment)
+
+## Backup and restore
+
+The Compose database can export a PostgreSQL archive. Use a distinct filename for each copy and keep the backup and the application key in restricted storage. [PostgreSQL backup documentation](https://www.postgresql.org/docs/18/app-pgdump.html)
+
+```sh
+docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -f /tmp/food-relay-backup.dump "$POSTGRES_DB"'
+docker compose cp db:/tmp/food-relay-backup.dump ./food-relay-backup.dump
+```
+
+To verify a backup, restore it into a new database and check that the donation records are present. [PostgreSQL restore documentation](https://www.postgresql.org/docs/18/app-pgrestore.html)
+
+```sh
+docker compose cp ./food-relay-backup.dump db:/tmp/food-relay-restore.dump
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" food_relay_restore'
+docker compose exec -T db sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d food_relay_restore /tmp/food-relay-restore.dump'
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d food_relay_restore -c "SELECT count(*) FROM donations;"'
+```
 
 ## Development
 
@@ -110,6 +140,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-GitHub Actions builds the frontend, runs the tests on both databases, checks the browser workflow and starts the Docker Compose stack to check migration and HTTP startup.
+GitHub Actions builds the frontend, runs the tests on both databases, checks the browser workflow, starts Docker Compose and restores a backup of the seeded PostgreSQL workspace.
 
 Food Relay is licensed under the [MIT License](LICENSE).
