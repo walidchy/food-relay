@@ -50,11 +50,15 @@ class ReportController extends Controller
 
                     $unit = $donation->unit;
                     $collected = $donation->collected_quantity ?? 0;
-                    $units[$unit] ??= ['unit' => $unit, 'offered' => 0, 'collected' => 0, 'received' => 0, 'unresolved' => 0];
+                    $units[$unit] ??= [
+                        'unit' => $unit, 'offered' => 0, 'collected' => 0, 'received' => 0,
+                        'unresolved' => 0, 'unallocated_accounted' => 0,
+                    ];
                     $units[$unit]['offered'] += $donation->offered_quantity;
                     $units[$unit]['collected'] += $collected;
                     $units[$unit]['received'] += $totals['received'];
                     $units[$unit]['unresolved'] += $totals['shortage'];
+                    $units[$unit]['unallocated_accounted'] += $donation->unallocated_accounted;
 
                     $pickup = Carbon::parse($donation->pickupPlan()['date']);
                     $bucket = ($byWeek ? $pickup->startOfWeek(Carbon::MONDAY) : $pickup->startOfMonth())->toDateString();
@@ -95,6 +99,7 @@ class ReportController extends Controller
             fputcsv($output, [
                 'Donation ID', 'Product', 'Donor', 'Pickup date', 'Unit', 'Offered', 'Collected',
                 'Allocated', 'Received', 'Pending receipts', 'Unresolved quantity', 'Status', 'Awaiting dispatch',
+                'Unallocated quantity accounted for',
             ], escape: '');
             $query->chunkById(200, function (Collection $donations) use ($output) {
                 foreach ($donations as $donation) {
@@ -103,7 +108,7 @@ class ReportController extends Controller
                         $donation->id, $this->csvText($donation->product), $this->csvText($donation->donor->name), $donation->pickupPlan()['date'],
                         $donation->unit, $donation->offered_quantity, $donation->collected_quantity,
                         $totals['assigned'], $totals['received'], $totals['pending'], $totals['shortage'], $totals['status'],
-                        $totals['awaiting_dispatch'],
+                        $totals['awaiting_dispatch'], $donation->unallocated_accounted,
                     ], escape: '');
                 }
             });

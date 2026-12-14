@@ -14,6 +14,7 @@ class Donation extends Model
         'pickup_address', 'pickup_date', 'collected_at',
         'scheduled_pickup_date', 'pickup_window_start', 'pickup_window_end', 'pickup_schedule_version',
         'cancelled_at', 'cancellation_note',
+        'unallocated_accounted', 'collection_version', 'collection_correction_note',
     ];
 
     protected function casts(): array
@@ -25,6 +26,8 @@ class Donation extends Model
             'collected_at' => 'datetime',
             'pickup_schedule_version' => 'integer',
             'cancelled_at' => 'datetime',
+            'unallocated_accounted' => 'integer',
+            'collection_version' => 'integer',
         ];
     }
 
@@ -69,7 +72,7 @@ class Donation extends Model
         }
 
         $assigned = $allocations->sum('quantity');
-        $unassigned = $receiverId !== null || $this->collected_quantity === null ? null : $this->collected_quantity - $assigned;
+        $unassigned = $receiverId !== null || $this->collected_quantity === null ? null : $this->availableForAllocation($assigned);
         $received = $allocations->sum('received_quantity');
         $awaitingDispatch = $allocations->filter(fn (Allocation $allocation) => $allocation->awaitingDispatch())->count();
         $pending = $allocations->whereNull('received_quantity')->count() - $awaitingDispatch;
@@ -87,5 +90,10 @@ class Donation extends Model
 
         return compact('assigned', 'unassigned', 'received', 'pending', 'shortage', 'status')
             + ['awaiting_dispatch' => $awaitingDispatch];
+    }
+
+    public function availableForAllocation(int $assigned): int
+    {
+        return $this->collected_quantity - $assigned - $this->unallocated_accounted;
     }
 }

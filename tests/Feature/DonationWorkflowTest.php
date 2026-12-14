@@ -165,6 +165,86 @@ class DonationWorkflowTest extends TestCase
         $this->assertSame(['returned', 'damaged'], array_column($delivery['resolutions'], 'outcome'));
     }
 
+    public function test_coordinator_can_account_for_food_that_could_not_be_allocated(): void
+    {
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $outcome = [
+            'quantity' => 10, 'outcome' => 'returned', 'note' => 'Donor took the remaining stock back.',
+            'request_id' => Str::uuid()->toString(),
+        ];
+        $this->postJson($path.'/account-unallocated', $outcome)->assertForbidden();
+        $this->actingAs($this->coordinator)->postJson($path.'/account-unallocated', $outcome)->assertConflict();
+        $this->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $allocation = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 25))->assertCreated()->json('id');
+        $correction = ['quantity' => 35, 'version' => 0, 'note' => 'Five crates were still with the donor at collection.'];
+        $this->postJson($path.'/collect/correct', ['quantity' => 24] + $correction)
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson($path.'/collect/correct', $correction)->assertOk();
+        $this->postJson($path.'/collect/correct', $correction)->assertOk();
+        $this->postJson($path.'/collect/correct', ['quantity' => 36] + $correction)->assertConflict();
+        $this->postJson($path.'/account-unallocated', ['quantity' => 11] + $outcome)
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson($path.'/account-unallocated', $outcome)->assertOk();
+        $this->postJson($path.'/account-unallocated', $outcome)->assertOk();
+        $this->postJson($path.'/account-unallocated', ['note' => 'Different explanation.'] + $outcome)->assertConflict();
+        $this->postJson($path.'/allocations', $this->allocation($this->secondSite, 1))
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson($path.'/collect/correct', ['quantity' => 34, 'version' => 1] + $correction)
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->getJson($path)->assertOk()->assertJsonPath('unassigned', 0)->assertJsonPath('unallocated_accounted', 10)
+            ->assertJsonPath('events.0.outcome', 'returned')->assertJsonPath('events.0.reason', $outcome['note'])
+            ->assertJsonPath('events.1.previous_quantity', 40)->assertJsonPath('events.1.quantity', 35)
+            ->assertJsonCount(5, 'events');
+        $delivery = $path."/allocations/{$allocation}";
+        $this->postJson($delivery.'/dispatch')->assertOk();
+        $this->actingAs($this->firstSite)->postJson($delivery.'/receive', ['quantity' => 25])->assertOk();
+        $this->getJson($path)->assertOk()->assertJsonMissingPath('unallocated_accounted');
+        $this->actingAs($this->coordinator)->getJson($path)->assertOk()->assertJsonPath('status', 'closed')
+            ->assertJsonPath('received', 25)->assertJsonPath('collected_quantity', 35);
+        $this->getJson('/api/donations/report?from=2026-12-13&to=2026-12-13')->assertOk()
+            ->assertJsonPath('units.0.unallocated_accounted', 10)->assertJsonPath('units.0.received', 25);
+        $csv = $this->get('/api/donations/export')->assertOk()->streamedContent();
+        $csvRows = array_map(fn ($line) => str_getcsv($line, escape: ''), explode("\n", trim($csv)));
+        $this->assertSame('Unallocated quantity accounted for', $csvRows[0][13]);
+        $this->assertSame('10', $csvRows[1][13]);
+    }
+
+    public function test_receipt_corrections_update_the_queue_and_preserve_the_original_note(): void
+    {
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $allocation = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 40))->assertCreated()->json('id');
+        $delivery = $path."/allocations/{$allocation}";
+        $correction = ['quantity' => 40, 'version' => 0, 'note' => 'A second count confirmed the four crates.'];
+        $this->postJson($delivery.'/receive/correct', $correction)->assertConflict();
+        $this->postJson($delivery.'/dispatch')->assertOk();
+        $this->actingAs($this->firstSite)->postJson($delivery.'/receive', ['quantity' => 36, 'note' => 'Four might be missing.'])->assertOk();
+        $this->postJson($delivery.'/receive/correct', $correction)->assertForbidden();
+        $this->actingAs($this->coordinator)->postJson($delivery.'/receive/correct', ['quantity' => 41] + $correction)
+            ->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson($delivery.'/receive/correct', $correction)->assertOk();
+        $this->postJson($delivery.'/receive/correct', $correction)->assertOk();
+        $this->postJson($delivery.'/receive/correct', ['quantity' => 39] + $correction)->assertConflict();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'discrepancies');
+        $this->getJson($path)->assertOk()->assertJsonPath('status', 'closed')->assertJsonPath('received', 40)
+            ->assertJsonPath('events.0.previous_quantity', 36)->assertJsonPath('events.0.quantity', 40)
+            ->assertJsonPath('events.0.reason', $correction['note'])->assertJsonCount(6, 'events');
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()->assertJsonPath('allocations.0.receipt_note', 'Four might be missing.')
+            ->assertJsonPath('allocations.0.receipt_correction_note', $correction['note']);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('notifications.0.action', 'receipt_corrected');
+
+        $this->actingAs($this->coordinator)->postJson($delivery.'/receive/correct', ['quantity' => 38, 'version' => 1] + $correction)->assertOk();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('discrepancies.0.unresolved_quantity', 2);
+        $this->postJson($delivery.'/resolve', [
+            'quantity' => 1, 'resolution' => 'damaged', 'note' => 'One crate was damaged.',
+            'request_id' => Str::uuid()->toString(),
+        ])->assertOk();
+        $this->postJson($delivery.'/receive/correct', ['quantity' => 39, 'version' => 2] + $correction)->assertConflict();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('discrepancies.0.unresolved_quantity', 1);
+    }
+
     public function test_canceling_an_uncollected_donation_preserves_history_and_removes_it_from_the_pickup_queue(): void
     {
         $this->actingAs($this->donor);

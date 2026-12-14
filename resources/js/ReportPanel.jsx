@@ -31,7 +31,7 @@ function UnitTotals({ units }) {
   return <section className="donations-panel report-panel" aria-labelledby="report-totals">
     <h2 id="report-totals">{t('Quantities by unit')}</h2>
     {units.length ? <ul className="report-items">
-      {units.map(({ unit, offered, collected, received, unresolved }) => (
+      {units.map(({ unit, offered, collected, received, unresolved, unallocated_accounted: accounted }) => (
         <li key={unit}>
           <h3>{t(unitNames[unit])}</h3>
           <dl className="report-facts">
@@ -39,6 +39,7 @@ function UnitTotals({ units }) {
             <div><dt>{t('Collected')}</dt><dd>{number(collected)}</dd></div>
             <div><dt>{t('Received')}</dt><dd>{number(received)}</dd></div>
             <div><dt>{t('Unresolved quantity')}</dt><dd>{number(unresolved)}</dd></div>
+            {accounted > 0 && <div><dt>{t('Unallocated food accounted for')}</dt><dd>{number(accounted)}</dd></div>}
           </dl>
         </li>
       ))}

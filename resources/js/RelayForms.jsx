@@ -127,6 +127,38 @@ export function ResolveDiscrepancy({ path, remaining, onSaved }) {
   </details>;
 }
 
+function CorrectQuantity({ path, title, label, quantity, version, min, max, onSaved }) {
+  const { t } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t(title)}</summary>
+    <ActionForm key={version} path={path} text="Save correction" onSaved={onSaved}>
+      <input name="version" type="hidden" value={version} readOnly />
+      <Field label={label}>
+        <input name="quantity" type="number" min={min} max={max} defaultValue={quantity} required />
+      </Field>
+      <Field label="Correction reason"><textarea name="note" rows={2} maxLength={500} required /></Field>
+    </ActionForm>
+  </details>;
+}
+
+function UnallocatedFood({ path, donation, onSaved }) {
+  const { t, qty } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t('Account for unallocated food')}</summary>
+    <p className="delivery-note">{t('{quantity} available to allocate or account for.', { quantity: qty(donation.unassigned, donation.unit) })}</p>
+    <ActionForm key={donation.unassigned} path={path + '/account-unallocated'} text="Save outcome" onSaved={onSaved} idempotent>
+      <div className="form-pair">
+        <Field label="Quantity"><input name="quantity" type="number" min={1} max={donation.unassigned} required /></Field>
+        <Field label="Outcome"><select name="outcome" required defaultValue="">
+          <option value="" disabled>{t('Select an outcome')}</option>
+          {Object.entries(resolutions).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+        </select></Field>
+      </div>
+      <Field label="Outcome note"><textarea name="note" rows={2} maxLength={500} required /></Field>
+    </ActionForm>
+  </details>;
+}
+
 function Delivery({ donation, allocation, coordinator, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const { id, receiver, quantity, received_quantity: received, unresolved_quantity: remaining, resolutions: entries } = allocation;
@@ -164,8 +196,12 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
         </details>
       </>}
       {received != null && <p className="delivery-note">
-        {t('{quantity} received.', { quantity: qty(received, donation.unit) })} {allocation.receipt_note}
+        {t('{quantity} received.', { quantity: qty(received, donation.unit) })} {!allocation.receipt_correction_note && allocation.receipt_note}
       </p>}
+      {allocation.receipt_correction_note && <div className="delivery-note">
+        <p><strong>{t('Receipt correction')}</strong> · {allocation.receipt_correction_note}</p>
+        {allocation.receipt_note && <p><strong>{t('Original receipt note')}</strong> · {allocation.receipt_note}</p>}
+      </div>}
       {allocation.resolved_quantity > 0 && <div className="resolution-history">
         <p className="delivery-note"><strong>
           {t('{quantity} accounted for.', { quantity: qty(allocation.resolved_quantity, donation.unit) })}
@@ -188,6 +224,9 @@ function Delivery({ donation, allocation, coordinator, onSaved }) {
         </details>
       )}
       {coordinator && remaining > 0 && <ResolveDiscrepancy path={path} remaining={remaining} onSaved={onSaved} />}
+      {coordinator && allocation.can_correct_receipt && <CorrectQuantity path={path + '/receive/correct'}
+        title="Correct receipt" label="Received quantity" quantity={received} version={allocation.receipt_version}
+        min={0} max={quantity} onSaved={onSaved} />}
     </li>
   );
 }
@@ -236,6 +275,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
         {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
         {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
         {d.unassigned > 0 && <div><dt>{t('Unallocated')}</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}
+        {d.unallocated_accounted > 0 && <div><dt>{t('Unallocated food accounted for')}</dt><dd>{qty(d.unallocated_accounted, d.unit)}</dd></div>}
         <div><dt>{t('Allocated')}</dt><dd>{qty(d.assigned, d.unit)}</dd></div>
         <div><dt>{t('Received')}</dt><dd>{qty(d.received, d.unit)}</dd></div>
       </dl>
@@ -247,6 +287,9 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
           </ActionForm>
         </section>
       )}
+      {coordinator && d.collected_quantity != null && <CorrectQuantity path={path + '/collect/correct'}
+        title="Correct collection" label="Collected quantity" quantity={d.collected_quantity} version={d.collection_version}
+        min={Math.max(1, d.assigned + d.unallocated_accounted)} max={1000000} onSaved={onSaved} />}
       {coordinator && d.unassigned > 0 && (
         <section className="detail-section"><h3>{t('Allocate a delivery')}</h3>
           <ActionForm path={path + '/allocations'} text="Allocate delivery" onSaved={onSaved} idempotent>
@@ -256,6 +299,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
             </select></Field>
             <Field label="Allocation quantity"><input name="quantity" type="number" min={1} max={d.unassigned} required /></Field>
           </ActionForm>
+          <UnallocatedFood path={path} donation={d} onSaved={onSaved} />
         </section>
       )}
       {role !== 'receiver' && d.collected_quantity == null && !d.cancelled_at && <details className="detail-section dispatch-action">
@@ -275,8 +319,13 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
         <h3>{t('Activity history')}</h3>
         <ol className="history">{d.events.map((event, index) => <li key={event.id}>
           {index === 0 ? <Check aria-hidden="true" size={17} /> : <Clock3 aria-hidden="true" size={17} />}
-          <div><strong>{t(actions[event.action])}{event.quantity == null ? '' : ' · ' + qty(event.quantity, d.unit)}</strong>
+          <div><strong>{t(actions[event.action])}{event.quantity != null && event.previous_quantity == null && ' · ' + qty(event.quantity, d.unit)}
+            {event.outcome && ' · ' + t(resolutions[event.outcome])}</strong>
             {event.pickup && <p>{displayDate(event.pickup.date)}{pickupWindow(event.pickup) && ' · ' + pickupWindow(event.pickup)}</p>}
+            {event.previous_quantity != null && <p>{t('Changed from {before} to {after}.', {
+              before: qty(event.previous_quantity, d.unit), after: qty(event.quantity, d.unit),
+            })}</p>}
+            {event.reason && <p className="event-reason">{event.reason}</p>}
             <p>{event.name} <span aria-hidden="true">·</span> {displayDate(event.created_at, true)}</p></div>
         </li>)}</ol>
       </section>}

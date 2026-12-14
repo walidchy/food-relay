@@ -68,6 +68,10 @@ class DonationController extends Controller
                         'action' => $event->action,
                         'name' => $event->name,
                         'quantity' => $details['quantity'] ?? null,
+                        'previous_quantity' => $details['previous_quantity'] ?? null,
+                        'outcome' => $event->action === 'unallocated_accounted' ? ($details['outcome'] ?? null) : null,
+                        'reason' => in_array($event->action, ['receipt_corrected', 'collection_corrected', 'unallocated_accounted'], true)
+                            ? ($details['note'] ?? null) : null,
                         'pickup' => $event->action === 'pickup_scheduled' ? ($details['plan'] ?? null) : null,
                         'created_at' => Carbon::parse($event->created_at)->toIso8601String(),
                     ];
@@ -210,6 +214,72 @@ class DonationController extends Controller
         return response()->json(['id' => $id]);
     }
 
+    public function correctCollection(Request $request, int $id): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        [$quantity, $version, $note] = $this->correction($request, 1);
+
+        DB::transaction(function () use ($request, $id, $organization, $quantity, $version, $note) {
+            $donation = $this->lockDonation($organization, $id);
+            $previous = $donation->collected_quantity;
+            abort_if($previous === null, 409, __('relay.confirm_first'));
+            if ($donation->collection_version === $version + 1 && $previous === $quantity && $donation->collection_correction_note === $note) {
+                return;
+            }
+            $this->checkCorrection($donation->collection_version, $version, $previous, $quantity);
+            $committed = $donation->allocations()->active()->sum('quantity') + $donation->unallocated_accounted;
+            if ($quantity < $committed) {
+                throw ValidationException::withMessages(['quantity' => __('relay.collection_committed', ['quantity' => $committed])]);
+            }
+            $donation->update([
+                'collected_quantity' => $quantity,
+                'collection_version' => $version + 1,
+                'collection_correction_note' => $note,
+            ]);
+            $this->record($request, $donation, 'collection_corrected', [
+                'quantity' => $quantity, 'previous_quantity' => $previous, 'note' => $note,
+            ]);
+        }, 3);
+
+        return response()->json(['id' => $id]);
+    }
+
+    public function accountUnallocated(Request $request, int $id): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        $data = $request->validate([
+            'request_id' => ['required', 'uuid'],
+            'quantity' => ['required', 'integer', 'between:1,1000000'],
+            'outcome' => ['required', Rule::in(['returned', 'damaged', 'other'])],
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+        $data['quantity'] = (int) $data['quantity'];
+        $data['request_id'] = strtolower($data['request_id']);
+
+        DB::transaction(function () use ($request, $id, $organization, $data) {
+            $donation = $this->lockDonation($organization, $id);
+            abort_if($donation->collected_quantity === null, 409, __('relay.confirm_first'));
+            $saved = DB::table('donation_events')->where('donation_id', $id)
+                ->where('action', 'unallocated_accounted')->where('details->request_id', $data['request_id'])->value('details');
+            if ($saved !== null) {
+                $previous = json_decode($saved, true, flags: JSON_THROW_ON_ERROR);
+                abort_unless(
+                    $previous['quantity'] === $data['quantity'] && $previous['outcome'] === $data['outcome']
+                        && $previous['note'] === $data['note'],
+                    409,
+                    __('relay.unallocated_conflict'),
+                );
+
+                return;
+            }
+            $this->validateAvailableQuantity($donation, $data['quantity']);
+            $donation->increment('unallocated_accounted', $data['quantity']);
+            $this->record($request, $donation, 'unallocated_accounted', $data);
+        }, 3);
+
+        return response()->json(['id' => $id]);
+    }
+
     public function allocate(Request $request, int $id): JsonResponse
     {
         $organization = $this->organization($request, ['coordinator']);
@@ -235,13 +305,7 @@ class DonationController extends Controller
             }
 
             abort_if($donation->collected_quantity === null, 409, __('relay.confirm_first'));
-            $available = $donation->collected_quantity - $donation->allocations()->active()->sum('quantity');
-            if ($fields['quantity'] > $available) {
-                throw ValidationException::withMessages(['quantity' => __('relay.available', [
-                    'quantity' => $available,
-                    'unit' => trans_choice('relay.units.'.$donation->unit, $available),
-                ])]);
-            }
+            $this->validateAvailableQuantity($donation, (int) $fields['quantity']);
 
             $allocation = $donation->allocations()->create($fields + ['dispatch_required' => true]);
             $this->record($request, $donation, 'allocated', $fields, $allocation);
@@ -318,15 +382,37 @@ class DonationController extends Controller
             }
             abort_if($allocation->awaitingDispatch(), 409, __('relay.dispatch_first'));
 
-            if ($quantity > $allocation->quantity) {
-                throw ValidationException::withMessages(['quantity' => __('relay.received_max', [
-                    'quantity' => $allocation->quantity,
-                    'unit' => trans_choice('relay.units.'.$donation->unit, $allocation->quantity),
-                ])]);
-            }
-
+            $this->validateReceiptQuantity($donation, $allocation, $quantity);
             $allocation->update(['received_quantity' => $quantity, 'receipt_note' => $note, 'received_at' => now()]);
             $this->record($request, $donation, 'received', ['quantity' => $quantity, 'note' => $note], $allocation);
+        }, 3);
+
+        return response()->json(['id' => $allocationId]);
+    }
+
+    public function correctReceipt(Request $request, int $id, int $allocationId): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        [$quantity, $version, $note] = $this->correction($request, 0);
+
+        DB::transaction(function () use ($request, $id, $allocationId, $organization, $quantity, $version, $note) {
+            $donation = $this->lockDonation($organization, $id);
+            $allocation = $donation->allocations()->active()->findOrFail($allocationId);
+            $previous = $allocation->received_quantity;
+            if ($allocation->receipt_version === $version + 1 && $previous === $quantity && $allocation->receipt_correction_note === $note) {
+                return;
+            }
+            abort_unless($allocation->canCorrectReceipt(), 409, __('relay.receipt_correction_unavailable'));
+            $this->checkCorrection($allocation->receipt_version, $version, $previous, $quantity);
+            $this->validateReceiptQuantity($donation, $allocation, $quantity);
+            $allocation->update([
+                'received_quantity' => $quantity,
+                'receipt_version' => $version + 1,
+                'receipt_correction_note' => $note,
+            ]);
+            $this->record($request, $donation, 'receipt_corrected', [
+                'quantity' => $quantity, 'previous_quantity' => $previous, 'note' => $note,
+            ], $allocation);
         }, 3);
 
         return response()->json(['id' => $allocationId]);
@@ -410,6 +496,46 @@ class DonationController extends Controller
         return Donation::visibleTo($organization)->lockForUpdate()->findOrFail($id);
     }
 
+    private function correction(Request $request, int $minimum): array
+    {
+        $data = $request->validate([
+            'quantity' => ['required', 'integer', "between:{$minimum},1000000"],
+            'version' => ['required', 'integer', 'between:0,2147483646'],
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
+        return [(int) $data['quantity'], (int) $data['version'], $data['note']];
+    }
+
+    private function checkCorrection(int $currentVersion, int $requestedVersion, int $previous, int $quantity): void
+    {
+        abort_unless($currentVersion === $requestedVersion, 409, __('relay.quantity_changed'));
+        if ($previous === $quantity) {
+            throw ValidationException::withMessages(['quantity' => __('relay.quantity_unchanged')]);
+        }
+    }
+
+    private function validateAvailableQuantity(Donation $donation, int $quantity): void
+    {
+        $available = $donation->availableForAllocation((int) $donation->allocations()->active()->sum('quantity'));
+        if ($quantity > $available) {
+            throw ValidationException::withMessages(['quantity' => __('relay.available', [
+                'quantity' => $available,
+                'unit' => trans_choice('relay.units.'.$donation->unit, $available),
+            ])]);
+        }
+    }
+
+    private function validateReceiptQuantity(Donation $donation, Allocation $allocation, int $quantity): void
+    {
+        if ($quantity > $allocation->quantity) {
+            throw ValidationException::withMessages(['quantity' => __('relay.received_max', [
+                'quantity' => $allocation->quantity,
+                'unit' => trans_choice('relay.units.'.$donation->unit, $allocation->quantity),
+            ])]);
+        }
+    }
+
     private function present(Donation $donation, Organization $organization, bool $detail = false): array
     {
         $receiver = $organization->kind === 'receiver';
@@ -424,12 +550,14 @@ class DonationController extends Controller
             unset($result['offered_quantity'], $result['collected_quantity'], $totals['unassigned']);
         } else {
             $allocations = $donation->allocations;
+            $result['unallocated_accounted'] = $donation->unallocated_accounted;
             if ($detail) {
                 $result['pickup_address'] = $donation->pickup_address;
                 $result['requested_pickup_date'] = $donation->pickup_date;
                 $result['pickup'] = $pickup;
                 $result['cancelled_at'] = $donation->cancelled_at;
                 $result['cancellation_note'] = $donation->cancellation_note;
+                $result['collection_version'] = $donation->collection_version;
             }
         }
 
@@ -437,10 +565,11 @@ class DonationController extends Controller
             $result['allocations'] = $allocations->values()->map(fn (Allocation $item) => $item->only([
                 'id', 'receiver_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
                 'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity', 'dispatched_at', 'dispatch_note',
-                'cancelled_at', 'cancellation_note',
+                'cancelled_at', 'cancellation_note', 'receipt_version', 'receipt_correction_note',
             ]) + [
                 'receiver' => $item->receiver->name,
                 'awaiting_dispatch' => $item->awaitingDispatch(),
+                'can_correct_receipt' => $item->canCorrectReceipt(),
                 'unresolved_quantity' => $item->unresolvedQuantity(),
                 'resolutions' => $item->resolutions->map(fn (DiscrepancyResolution $entry) => $entry->only([
                     'id', 'quantity', 'outcome', 'note', 'created_at',

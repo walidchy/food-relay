@@ -275,6 +275,7 @@ tbody tr:hover { background: #f8fbf8; }
 .resolution-history li { padding: .45rem .55rem; border-left: 2px solid var(--border); }
 .resolution-history li span { margin-inline-start: .45rem; color: var(--muted); }
 .resolution-history li p { margin-top: .2rem; white-space: pre-wrap; }
+.event-reason { white-space: pre-wrap; }
 .account-panel { max-width: 36rem; padding: 1rem; }
 .account-identity { overflow-wrap: anywhere; padding-bottom: .85rem; margin-bottom: .85rem; border-bottom: 1px solid var(--border); }
 .account-panel > p { margin-block: .25rem .85rem; }

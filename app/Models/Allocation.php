@@ -13,6 +13,7 @@ class Allocation extends Model
         'receiver_id', 'request_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
         'resolution', 'resolution_note', 'resolved_at', 'resolved_quantity',
         'dispatch_required', 'dispatched_at', 'dispatch_note', 'cancelled_at', 'cancellation_note',
+        'receipt_version', 'receipt_correction_note',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class Allocation extends Model
             'dispatch_required' => 'boolean',
             'dispatched_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'receipt_version' => 'integer',
         ];
     }
 
@@ -56,5 +58,11 @@ class Allocation extends Model
         return $this->received_quantity !== null && $this->resolved_at === null && $this->cancelled_at === null
             ? $this->quantity - $this->received_quantity - $this->resolved_quantity
             : 0;
+    }
+
+    public function canCorrectReceipt(): bool
+    {
+        return $this->received_quantity !== null && $this->cancelled_at === null
+            && $this->resolved_quantity === 0 && $this->resolved_at === null;
     }
 }

@@ -18,6 +18,8 @@ Open **Dispatch** to see deliveries awaiting departure or receipt. Confirm the d
 
 Open **Discrepancies** to see deliveries with shortages, oldest receipts first. Record all or part of the remaining quantity as returned, damaged or other, with a note for each entry. The delivery stays in the queue until the shortage is fully accounted for. The donation record shows each entry, and reports reflect the remaining quantity.
 
+Coordinators can correct a collected quantity or a recorded receipt with a reason. The history shows both quantities. A receipt can be corrected until the first discrepancy resolution is saved. When some of the collection cannot be sent to a site, record an outcome under **Account for unallocated food**. This quantity leaves the available balance and appears in reports and the CSV.
+
 In **Team**, coordinators can add donor and receiving organizations, generate invitation links and manage member access. Invitation links expire after 48 hours and are consumed when the account is created. The coordinator copies the link and shares it with the person invited. Suspending a member invalidates their sessions.
 
 A donor or coordinator can cancel a donation before collection and record a reason. Canceled donations remain in the history and CSV and leave the pickup agenda.
