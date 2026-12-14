@@ -57,10 +57,11 @@ async function openForm(target, name) {
   return summary.locator('..').locator('form');
 }
 
-test('a new workspace can onboard partners and reconcile a donation', async ({ browser, page: coordinator, baseURL }) => {
-  const donor = await browser.newPage({ baseURL, locale: 'en-US' });
-  const receiver = await browser.newPage({ baseURL, locale: 'en-US', viewport: { width: 320, height: 780 } });
-  const previousSession = await browser.newPage({ baseURL, locale: 'en-US' });
+test('a new workspace can onboard partners and reconcile a donation', async ({ browser, page: coordinator, baseURL, ignoreHTTPSErrors }) => {
+  const context = { baseURL, locale: 'en-US', ignoreHTTPSErrors };
+  const donor = await browser.newPage(context);
+  const receiver = await browser.newPage({ ...context, viewport: { width: 320, height: 780 } });
+  const previousSession = await browser.newPage(context);
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca', dateStyle: 'short' })
     .format(Date.now() + 86_400_000);
 
@@ -68,6 +69,12 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
     await test.step('Create partners and accept single-use invitations', async () => {
       await signIn(coordinator, 'coordinator@example.test');
       await expect(coordinator.getByText('Fictional demo data', { exact: true })).toHaveCount(0);
+      if (new URL(baseURL).protocol === 'https:') {
+        const cookies = await coordinator.context().cookies();
+        expect(cookies.find((cookie) => cookie.name === 'food_relay_session')).toMatchObject({
+          secure: true, httpOnly: true, sameSite: 'Lax',
+        });
+      }
       await nav(coordinator, 'Team').click();
       await addPartner(coordinator, 'Browser Market', 'donor');
       await addPartner(coordinator, 'Browser Kitchen', 'receiver');

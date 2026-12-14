@@ -4,6 +4,8 @@
 
 Food Relay is an open-source donation tracker for food rescue organizations. It records what a donor offers, what gets collected, how it gets split between receiving sites, and what each site confirms receiving.
 
+[Install Food Relay for your network](deploy/README.md) to run it on your own server with HTTPS and PostgreSQL.
+
 ## What you can do
 
 | Role | Access |
@@ -102,7 +104,7 @@ With Compose, prefix either Artisan command with `docker compose exec app`.
 
 Signed-in members can open **Account** to change their password. The current session stays active and other sessions must sign in again.
 
-For a hosted pilot, configure the application with `APP_ENV=production`, `APP_DEBUG=false`, an HTTPS `APP_URL`, `SESSION_SECURE_COOKIE=true` and a dedicated PostgreSQL database. Serve Laravel from the `public/` directory and run the migrations before opening access to users. [Laravel deployment guide](https://laravel.com/docs/12.x/deployment)
+For a hosted workspace, follow the [production installation guide](deploy/README.md).
 
 ## Backup and restore
 
@@ -140,6 +142,6 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-GitHub Actions builds the frontend, runs the tests on both databases, checks the browser workflow, starts Docker Compose and restores a backup of the seeded PostgreSQL workspace.
+GitHub Actions runs tests on SQLite and PostgreSQL, restores a backup, and repeats the browser workflow against the production stack over HTTPS. It also verifies that the completed delivery is still there after stopping and starting the containers.
 
 Food Relay is licensed under the [MIT License](LICENSE).

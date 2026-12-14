@@ -93,3 +93,36 @@ jobs:
         env:
           DB_PASSWORD: food_relay_compose_ci_only
         run: docker compose logs --no-color
+      - name: Verify the production deployment
+        env:
+          COMPOSE_FILE: compose.production.yaml
+          COMPOSE_ENV_FILES: ${{ runner.temp }}/food-relay-production.env
+          FOOD_RELAY_BROWSER_STACK: production
+        run: |
+          {
+            printf 'RELAY_DOMAIN=localhost\nRELAY_BIND_ADDRESS=127.0.0.1\n'
+            printf 'APP_KEY=%s\n' "$(php artisan key:generate --show)"
+            printf 'DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'POSTGRES_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+          } > "$COMPOSE_ENV_FILES"
+          docker compose up --build -d --wait --wait-timeout 90
+          ca="$RUNNER_TEMP/food-relay-ca.crt"
+          docker compose exec -T app cat /data/caddy/pki/authorities/local/root.crt > "$ca"
+          test "$(curl -sS -o /dev/null -w '%{redirect_url}' http://localhost/)" = 'https://localhost/'
+          curl --fail --silent --show-error --cacert "$ca" https://localhost/up --output /dev/null
+          privileged=$(docker compose exec -T db sh -euc 'PGPASSWORD="$RELAY_APP_PASSWORD" psql -XAt -h 127.0.0.1 -U food_relay_app -d "$POSTGRES_DB" -c "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"')
+          test "$privileged" = f
+          printf '%s\n' 'BrowserFixturePassword2026!' | docker compose exec -T app php artisan relay:member coordinator@example.test --name='Browser Coordinator' --network='Browser Network' --organization='Browser Coordination'
+          npx playwright test
+          docker compose stop app db
+          docker compose up -d --wait --wait-timeout 90
+          curl --fail --silent --show-error --cacert "$ca" https://localhost/up --output /dev/null
+          received=$(docker compose exec -T db sh -euc 'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM allocations WHERE received_quantity = 41 AND resolved_quantity = 2 AND resolved_at IS NOT NULL"')
+          test "$received" = 1
+      - name: Capture production stack logs
+        if: failure()
+        env:
+          COMPOSE_FILE: compose.production.yaml
+          COMPOSE_ENV_FILES: ${{ runner.temp }}/food-relay-production.env
+        run: |
+          if [ -f "$COMPOSE_ENV_FILES" ]; then docker compose logs --no-color; fi

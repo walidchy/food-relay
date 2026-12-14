@@ -20,6 +20,7 @@ const env = {
   DB_CONNECTION: 'sqlite',
   DB_DATABASE: database,
   DB_URL: '',
+  FOOD_RELAY_BROWSER_STACK: 'local',
   FOOD_RELAY_DEMO: 'false',
   FOOD_RELAY_PICKUP_TIMEZONE: 'Africa/Casablanca',
   SESSION_DRIVER: 'database',
