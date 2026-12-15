@@ -329,6 +329,8 @@ const french = {
   'Too many attempts. Wait a moment and try again.': 'Trop de tentatives. Patientez un instant, puis réessayez.',
   'The request could not be completed.': 'La demande n’a pas pu être traitée.',
   'Check your connection and try again.': 'Vérifiez votre connexion, puis réessayez.',
+  'The server took too long to respond. Review the record before retrying.': 'Le serveur a mis trop de temps à répondre. Vérifiez la fiche avant de réessayer.',
+  'The server returned an unexpected response. Try again.': 'Le serveur a renvoyé une réponse inattendue. Réessayez.',
 };
 
 const units = {

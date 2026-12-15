@@ -42,28 +42,47 @@ const requestErrors = {
 };
 
 export async function relayRequest(path, { body, signal, method = body === undefined ? 'GET' : 'POST' } = {}) {
-  const response = await fetch(path, {
-    method,
-    headers: { Accept: 'application/json', 'Accept-Language': document.documentElement.lang, ...(body === undefined ? {} : {
-      'Content-Type': 'application/json',
-      'X-CSRF-TOKEN': csrf,
-    }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal,
-  }).catch((error) => {
+  if (signal?.aborted) throw signal.reason;
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal.reason);
+  signal?.addEventListener('abort', cancel, { once: true });
+  const deadline = setTimeout(() => controller.abort(), 30_000);
+  let response;
+  let data;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { Accept: 'application/json', 'Accept-Language': document.documentElement.lang, ...(body === undefined ? {} : {
+        'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf,
+      }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: controller.signal,
+    });
+    data = await response.json().catch((error) => {
+      if (controller.signal.aborted) throw error;
+      return null;
+    });
+  } catch (error) {
     if (signal?.aborted) throw error;
+    if (controller.signal.aborted) throw new Error('The server took too long to respond. Review the record before retrying.');
     throw new Error('Check your connection and try again.');
-  });
-  const data = await response.json().catch(() => ({}));
-  if (data.csrf) csrf = data.csrf;
+  } finally {
+    clearTimeout(deadline);
+    signal?.removeEventListener('abort', cancel);
+  }
+  if (signal?.aborted) throw signal.reason;
+  if (typeof data?.csrf === 'string') csrf = data.csrf;
   if (!response.ok) {
     if (response.status === 401) {
       window.dispatchEvent(new Event('relay-access-changed'));
     }
-    const validation = response.status === 422 ? Object.values(data.errors ?? {}).flat()[0] : null;
-    const conflict = [409, 419].includes(response.status) ? data.message : null;
+    const validation = response.status === 422 ? Object.values(data?.errors ?? {}).flat()[0] : null;
+    const conflict = [409, 419].includes(response.status) ? data?.message : null;
     const message = validation || conflict || requestErrors[response.status] || 'The request could not be completed.';
     throw Object.assign(new Error(message), { status: response.status });
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('The server returned an unexpected response. Try again.');
   }
   return data;
 }
