@@ -516,10 +516,18 @@ function App() {
     setNotice('');
   };
 
-  if (loading || error) return <main className="app-state">
-    <Brand />
-    {loading ? <p role="status">{t('Opening workspace…')}</p> : <div role="alert"><p>{t(error)}</p>
-      <button type="button" className="button primary" onClick={boot}>{t('Try again')}</button></div>}
+  if (loading || error) return <main className="relay-state">
+    <div className="relay-state-card">
+      <p className="relay-state-brand">Food Relay</p>
+      {loading ? <>
+        <h1><span role="status">{t('Opening workspace…')}</span></h1>
+        <div className="relay-state-progress" aria-hidden="true" />
+      </> : <>
+        <h1>{t('Workspace unavailable')}</h1>
+        <p className="relay-state-copy" role="alert">{t(error)}</p>
+        <button type="button" className="relay-state-action" onClick={boot}>{t('Try again')}</button>
+      </>}
+    </div>
   </main>;
 
   if (inviteToken !== null) return <InviteEntry brand={<Brand />} token={inviteToken} signedIn={Boolean(data)}

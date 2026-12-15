@@ -236,6 +236,7 @@ const french = {
   'No receipts are overdue.': 'Aucune réception en retard.',
   'Follow-ups due': 'Relances à effectuer',
   'Needs attention': 'À traiter',
+  'Workspace unavailable': 'Espace de travail indisponible',
   'Exceptions that need a coordinator.': 'Situations à traiter par la coordination.',
   'Overdue pickups': 'Collectes en retard',
   'No overdue tasks or open delivery discrepancies.': 'Aucun retard ni écart de livraison à traiter.',

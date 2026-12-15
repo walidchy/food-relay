@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'page_not_found' => 'Page not found',
+    'missing_page_description' => 'Check the address or return to your workspace.',
+    'back_to_workspace' => 'Back to workspace',
+    'opening_workspace' => 'Opening workspace…',
+    'javascript_required' => 'Enable JavaScript to open your workspace.',
     'invalid_credentials' => 'The email or password is incorrect.',
     'session_access_changed' => 'Workspace access changed. Sign in again.',
     'partner_name_taken' => 'An organization with this name already has a different role.',

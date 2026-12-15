@@ -66,6 +66,18 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
     .format(Date.now() + 86_400_000);
 
   try {
+    await test.step('Recover from a missing page and see the workspace loading state', async () => {
+      const missing = await coordinator.goto('/missing/workspace-page');
+      expect(missing.status()).toBe(404);
+      await expect(coordinator.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+      await coordinator.route('**/api/workspace', async (route) => {
+        await expect(coordinator.getByRole('status', { name: '' }).filter({ hasText: 'Opening workspace' })).toBeVisible();
+        await route.continue();
+      }, { times: 1 });
+      await coordinator.getByRole('link', { name: 'Back to workspace' }).click();
+      await expect(coordinator.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
+    });
+
     await test.step('Create partners and accept single-use invitations', async () => {
       await signIn(coordinator, 'coordinator@example.test');
       await expect(coordinator.getByRole('heading', { name: 'Needs attention' })).toBeVisible();

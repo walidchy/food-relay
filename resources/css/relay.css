@@ -81,8 +81,6 @@ p { color: var(--muted); }
 .demo-picker p { margin: .25rem 0 .55rem; font-size: .86rem; }
 .demo-picker div { display: flex; flex-wrap: wrap; gap: .4rem; }
 .demo-picker button { min-height: 44px; background: #e8f4ea; border: 1px solid #c0d8c8; border-radius: .5rem; padding: .45rem .6rem; color: #165439; }
-.app-state { max-width: 38rem; margin: 15vh auto; padding: 1.5rem; }
-.app-state p { margin: 1rem 0; }
 .workspace { min-height: 100vh; display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
 .sidebar { color: #fff; background: var(--dark); padding: 1.35rem .9rem; display: flex; flex-direction: column; min-width: 0; align-self: start; position: sticky; top: 0; height: 100vh; }
 .sidebar .brand { padding-inline: .35rem; }
