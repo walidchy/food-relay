@@ -49,6 +49,22 @@ class Allocation extends Model
         return $query->whereNull('cancelled_at');
     }
 
+    public function scopeAwaitingDeparture(Builder $query): Builder
+    {
+        return $query->active()->whereNull('received_quantity')->where('dispatch_required', true)->whereNull('dispatched_at');
+    }
+
+    public function scopeAwaitingReceipt(Builder $query): Builder
+    {
+        return $query->active()->whereNull('received_quantity')->where(fn (Builder $delivery) => $delivery
+            ->where('dispatch_required', false)->orWhereNotNull('dispatched_at'));
+    }
+
+    public function scopeWithUnresolvedQuantity(Builder $query): Builder
+    {
+        return $query->active()->whereNull('resolved_at')->whereRaw('received_quantity + resolved_quantity < quantity');
+    }
+
     public function awaitingDispatch(): bool
     {
         return $this->dispatch_required && $this->dispatched_at === null

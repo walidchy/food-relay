@@ -254,6 +254,11 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(coordinator).toHaveURL(/view=donations&status=closed/);
       await coordinator.reload();
       await expect(field(coordinator, 'Filter by status')).toHaveValue('closed');
+      const search = field(coordinator, 'Search donations');
+      await search.fill('No such donation');
+      await expect(coordinator.getByText('No donations match these filters.', { exact: true })).toBeVisible();
+      await search.fill('browser veg');
+      await expect(coordinator.getByRole('button', { name: /Browser vegetables FR-/ })).toBeVisible();
       await expect(nav(coordinator, 'Donations')).toHaveAttribute('aria-current', 'page');
       await coordinator.goBack();
       await expect(coordinator.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();

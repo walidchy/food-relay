@@ -65,6 +65,32 @@ class Donation extends Model
         };
     }
 
+    public function scopeWithOpenWork(Builder $query): Builder
+    {
+        return $query->whereNull('cancelled_at')->where(fn (Builder $donation) => $donation
+            ->whereNull('collected_quantity')
+            ->orWhereHas('allocations', fn (Builder $delivery) => $delivery->active()->whereNull('received_quantity'))
+            ->orWhereHas('allocations', fn (Builder $delivery) => $delivery->withUnresolvedQuantity()));
+    }
+
+    public function summaryFor(Organization $organization): array
+    {
+        $receiver = $organization->kind === 'receiver';
+        $totals = $this->totals($receiver ? $organization->id : null);
+        $result = $this->only(['id', 'product', 'unit', 'offered_quantity', 'collected_quantity']) + [
+            'pickup_date' => $this->pickupPlan()['date'],
+            'donor' => $this->donor->name,
+        ];
+
+        if ($receiver) {
+            unset($result['offered_quantity'], $result['collected_quantity'], $totals['unassigned']);
+        } else {
+            $result['unallocated_accounted'] = $this->unallocated_accounted;
+        }
+
+        return $result + $totals;
+    }
+
     public function totals(?int $receiverId = null): array
     {
         $allocations = $this->allocations->whereNull('cancelled_at');

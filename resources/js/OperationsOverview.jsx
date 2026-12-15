@@ -64,21 +64,21 @@ function TodaysPickups({ pickups, date, onOpen, navigate }) {
 }
 
 export default function OperationsOverview({ data, navigate, onOpen }) {
-  const { user, donations, pickups, dispatches, discrepancies, pickup_today: today } = data;
+  const { user, dashboard, pickups, dispatches, discrepancies, pickup_today: today } = data;
   const coordinator = user.role === 'coordinator';
   const receiver = user.role === 'receiver';
   const metrics = [
-    { label: 'Total donations', value: donations.length, icon: ClipboardList, tone: 'mint', view: 'donations' },
+    { label: 'Total donations', value: dashboard.donations, icon: ClipboardList, tone: 'mint', view: 'donations' },
     ...(coordinator ? [
       { label: 'Awaiting collection', value: pickups.length, icon: CalendarDays, tone: 'blue', view: 'pickups' },
       { label: 'Deliveries to dispatch', value: dispatches.filter((item) => item.awaiting_dispatch).length, icon: Truck, tone: 'purple', view: 'dispatch', status: 'ready' },
       { label: 'Awaiting receipt', value: dispatches.filter((item) => !item.awaiting_dispatch).length, icon: PackageCheck, tone: 'mint', view: 'dispatch', status: 'in_transit' },
     ] : [
       { label: receiver ? 'Awaiting dispatch' : 'Awaiting collection',
-        value: donations.filter((item) => item.status === (receiver ? 'ready_dispatch' : 'announced')).length,
+        value: dashboard.awaiting_pickup_or_dispatch,
         icon: receiver ? Truck : CalendarDays, tone: 'blue', view: 'donations', status: receiver ? 'ready_dispatch' : 'announced' },
-      { label: 'Awaiting receipt', value: donations.filter((item) => item.pending > 0).length, icon: PackageCheck, tone: 'purple', view: 'donations', status: 'pending' },
-      { label: 'Closed donations', value: donations.filter((item) => item.status === 'closed').length, icon: CircleCheck, tone: 'mint', view: 'donations', status: 'closed' },
+      { label: 'Awaiting receipt', value: dashboard.awaiting_receipt, icon: PackageCheck, tone: 'purple', view: 'donations', status: 'pending' },
+      { label: 'Closed donations', value: dashboard.closed, icon: CircleCheck, tone: 'mint', view: 'donations', status: 'closed' },
     ]),
   ];
 

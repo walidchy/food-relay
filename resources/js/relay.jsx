@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
+  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Sprout, Truck, Users,
 } from 'lucide-react';
-import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
+import { demo, relayRequest, roleNames, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard, { dispatchStages } from './DispatchBoard';
 import DiscrepancyBoard from './DiscrepancyBoard';
@@ -12,6 +12,7 @@ import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
 import OperationsOverview from './OperationsOverview';
+import DonationList from './DonationList';
 import useNotificationCount from './useNotificationCount';
 import TeamBoard from './TeamBoard';
 import InviteEntry from './InviteEntry';
@@ -167,11 +168,6 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
   );
 }
 
-function Status({ type }) {
-  const { t } = useLocale();
-  return <span className={'status status-' + type}>{t(statuses[type])}</span>;
-}
-
 function AccountPanel({ user, onPasswordChanged }) {
   const { t } = useLocale();
   return <section className="donations-panel account-panel" aria-label={t('Account')}>
@@ -184,77 +180,6 @@ function AccountPanel({ user, onPasswordChanged }) {
       <Field label="Confirm new password"><input name="password_confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></Field>
     </ActionForm>
   </section>;
-}
-
-function DonationList({ donations, status, setStatus, search, setSearch, onOpen, overview, receiver, reset }) {
-  const { displayDate, number, qty, t } = useLocale();
-  const [page, setPage] = useState(1);
-  const terms = searchText(search).split(/\s+/);
-  const matches = donations.filter((d) => {
-    const description = searchText([d.product, d.donor, d.id, donationReference(d.id)].join(' '));
-    const statusMatches = !status || (status === 'pending' ? d.pending > 0 : status === d.status);
-    return statusMatches && terms.every((term) => description.includes(term));
-  });
-  const pageSize = 10;
-  const pages = Math.max(1, Math.ceil(matches.length / pageSize));
-  const current = Math.min(page, pages);
-  return (
-    <section className="donations-panel" aria-labelledby="donation-list-heading">
-      <header className="list-heading">
-        <div>
-          <h2 id="donation-list-heading">{t(overview ? 'Recent donations' : 'All donations')}</h2>
-          <p role="status">{t(
-            (matches.length === 1 ? '{count} donation' : '{count} donations')
-              + (matches.length !== donations.length ? ' of {total}' : ''),
-            { count: number(matches.length), total: number(donations.length) },
-          )}</p>
-        </div>
-        <div className="list-controls">
-          <label className="filter-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label={t('Search donations')}
-            placeholder={t('Search donations')} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} /></label>
-          <select aria-label={t('Filter by status')} value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); }}>
-            <option value="">{t('All statuses')}</option>
-            {Object.entries(statuses).filter(([key]) => !receiver || !['announced', 'ready'].includes(key)).map(([key, label]) => (
-              <option key={key} value={key}>{t(label)}</option>
-            ))}
-            <option value="pending">{t('Has a delivery awaiting receipt')}</option>
-          </select>
-        </div>
-      </header>
-      {matches.length ? <div className="table-wrap">
-        <table role="table">
-          <thead role="rowgroup"><tr role="row">
-            <th scope="col">{t('Donation')}</th><th scope="col">{t('Donor')}</th><th scope="col">{t('Pickup date')}</th>
-            <th scope="col">{t('Quantity')}</th><th scope="col">{t('Status')}</th><th scope="col"><span className="sr-only">{t('Open')}</span></th>
-          </tr></thead>
-          <tbody role="rowgroup">
-            {matches.slice((current - 1) * pageSize, current * pageSize).map((d) => (
-              <tr key={d.id} role="row">
-                <td role="cell" data-label={t('Donation')}><button type="button" className="donation-link" onClick={() => onOpen(d.id)}>
-                  <span className="product-icon"><Package size={18} aria-hidden="true" /></span>
-                  <span><strong>{d.product}</strong><small>{donationReference(d.id)}</small></span>
-                </button></td>
-                <td role="cell" data-label={t('Donor')}>{d.donor}</td>
-                <td role="cell" data-label={t('Pickup date')}>{displayDate(d.pickup_date)}</td>
-                <td role="cell" data-label={t('Quantity')}>{qty(receiver ? d.assigned : d.collected_quantity ?? d.offered_quantity, d.unit)}</td>
-                <td role="cell" data-label={t('Status')}><Status type={d.status} /></td>
-                <td role="cell" className="table-action"><button type="button" className="icon-button" onClick={() => onOpen(d.id)} aria-label={t('Open {product}', { product: d.product })}><ArrowRight size={18} /></button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div> : <div className="empty-state">
-        <Package size={25} aria-hidden="true" />
-        <p>{t(donations.length ? 'No donations match these filters.' : 'No donations are visible to your account yet.')}</p>
-        {donations.length > 0 && <button type="button" className="button secondary" onClick={() => { setPage(1); reset(); }}>{t('Clear filters')}</button>}
-      </div>}
-      {pages > 1 && <div className="pagination">
-        <button type="button" className="button secondary" onClick={() => setPage(current - 1)} disabled={current <= 1}>{t('Previous')}</button>
-        <span>{t('Page {current} of {pages}', { current: number(current), pages: number(pages) })}</span>
-        <button type="button" className="button secondary" onClick={() => setPage(current + 1)} disabled={current >= pages}>{t('Next')}</button>
-      </div>}
-    </section>
-  );
 }
 
 function selectedDonationId() {
@@ -291,7 +216,7 @@ function CopyDonationLink({ id }) {
 function Workspace({ data, refresh, onLogout }) {
   const { t, number } = useLocale();
   const {
-    user, network, partners, donations, dispatches, discrepancies, pickups,
+    user, network, partners, dispatches, discrepancies, pickups,
     pickup_today: pickupToday, pickup_timezone: pickupTimezone,
     receipt_window_hours: receiptWindowHours,
   } = data;
@@ -442,7 +367,7 @@ function Workspace({ data, refresh, onLogout }) {
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
             {view === 'overview' && <OperationsOverview data={data} navigate={navigate} onOpen={open} />}
-            <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
+            <DonationList key={view + ':' + status} workspace={data} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}
         </div>
@@ -480,7 +405,7 @@ function App() {
   const hasWorkspace = useRef(false);
   const refresh = async () => {
     const version = ++requestVersion.current;
-    const workspace = await relayRequest('/api/workspace');
+    const workspace = await relayRequest('/api/workspace?summary=1');
     if (version === requestVersion.current) {
       hasWorkspace.current = true;
       setData(workspace);

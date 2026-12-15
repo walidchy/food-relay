@@ -6,6 +6,7 @@ use App\Models\Allocation;
 use App\Models\DiscrepancyResolution;
 use App\Models\Donation;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,11 +29,14 @@ class DonationController extends Controller
     public function workspace(Request $request): JsonResponse
     {
         $organization = $this->organization($request);
-        $donations = Donation::visibleTo($organization)
-            ->with(['donor', 'allocations.receiver'])
-            ->latest('id')->get();
+        $coordinator = $organization->kind === 'coordinator';
+        $compact = $request->boolean('summary');
+        $visible = Donation::visibleTo($organization);
+        $donations = $compact && ! $coordinator ? new Collection : (clone $visible)
+            ->when($compact, fn (Builder $query) => $query->withOpenWork())
+            ->with(['donor', 'allocations.receiver'])->latest('id')->get();
 
-        $partners = $organization->kind === 'coordinator'
+        $partners = $coordinator
             ? Organization::where('network_id', $organization->network_id)
                 ->whereIn('kind', ['donor', 'receiver'])->orderBy('name')->get(['id', 'name', 'kind'])
             : [];
@@ -47,14 +51,44 @@ class DonationController extends Controller
             ],
             'network' => DB::table('networks')->where('id', $organization->network_id)->value('name'),
             'partners' => $partners,
-            'donations' => $donations->map(fn (Donation $donation) => $this->present($donation, $organization)),
-            'dispatches' => $organization->kind === 'coordinator' ? $this->dispatchQueue($donations, $clock) : [],
+            'donations' => $compact ? [] : $donations->map(fn (Donation $donation) => $donation->summaryFor($organization)),
+            ...($compact ? ['dashboard' => $this->dashboardTotals($visible, $organization)] : []),
+            'dispatches' => $coordinator ? $this->dispatchQueue($donations, $clock) : [],
             'receipt_window_hours' => config('relay.receipt_window_hours'),
-            'discrepancies' => $organization->kind === 'coordinator' ? $this->discrepancyQueue($donations) : [],
+            'discrepancies' => $coordinator ? $this->discrepancyQueue($donations) : [],
             'pickup_timezone' => config('relay.pickup_timezone'),
             'pickup_today' => $clock->toDateString(),
-            'pickups' => $organization->kind === 'coordinator' ? $this->pickupQueue($donations, $clock) : [],
+            'pickups' => $coordinator ? $this->pickupQueue($donations, $clock) : [],
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function dashboardTotals(Builder $visible, Organization $organization): array
+    {
+        $totals = ['donations' => (clone $visible)->count()];
+        if ($organization->kind === 'coordinator') {
+            return $totals;
+        }
+
+        $receiver = $organization->kind === 'receiver';
+        $deliveries = fn (Builder $query) => $query->when($receiver, fn (Builder $delivery) => $delivery->where('receiver_id', $organization->id));
+        $dispatch = fn (Builder $query) => $deliveries($query)->awaitingDeparture();
+        $unresolved = fn (Builder $query) => $deliveries($query)->withUnresolvedQuantity();
+        $pending = fn (Builder $query) => $deliveries($query)->awaitingReceipt();
+        $active = (clone $visible)->whereNull('cancelled_at');
+        $closed = (clone $active)->whereNotNull('collected_quantity')
+            ->whereDoesntHave('allocations', $dispatch)->whereDoesntHave('allocations', $pending)
+            ->whereDoesntHave('allocations', $unresolved);
+        if (! $receiver) {
+            $closed->whereRaw('collected_quantity - unallocated_accounted <= coalesce((select sum(quantity) from allocations where donation_id = donations.id and cancelled_at is null), 0)');
+        }
+
+        return $totals + [
+            'awaiting_pickup_or_dispatch' => $receiver
+                ? (clone $active)->whereHas('allocations', $dispatch)->whereDoesntHave('allocations', $unresolved)->count()
+                : (clone $active)->whereNull('collected_quantity')->count(),
+            'awaiting_receipt' => (clone $active)->whereHas('allocations', $pending)->count(),
+            'closed' => $closed->count(),
+        ];
     }
 
     public function show(Request $request, int $id): JsonResponse
@@ -92,7 +126,7 @@ class DonationController extends Controller
                 });
         }
 
-        return response()->json($this->present($donation, $organization, true) + ['events' => $events])
+        return response()->json($this->presentDetails($donation, $organization) + ['events' => $events])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -643,36 +677,25 @@ class DonationController extends Controller
         }
     }
 
-    private function present(Donation $donation, Organization $organization, bool $detail = false): array
+    private function presentDetails(Donation $donation, Organization $organization): array
     {
         $receiver = $organization->kind === 'receiver';
-        $totals = $donation->totals($receiver ? $organization->id : null);
-        $pickup = $donation->pickupPlan();
-        $result = $donation->only(['id', 'product', 'unit', 'offered_quantity', 'collected_quantity']);
-        $result['pickup_date'] = $pickup['date'];
-        $result['donor'] = $donation->donor->name;
-
-        if ($receiver) {
-            $allocations = $donation->allocations->where('receiver_id', $organization->id)->whereNull('cancelled_at');
-            unset($result['offered_quantity'], $result['collected_quantity'], $totals['unassigned']);
-        } else {
-            $allocations = $donation->allocations;
-            $result['unallocated_accounted'] = $donation->unallocated_accounted;
-            if ($detail) {
-                $result['pickup_address'] = $donation->pickup_address;
-                $result['requested_pickup_date'] = $donation->pickup_date;
-                $result['pickup'] = $pickup;
-                $result['cancelled_at'] = $donation->cancelled_at;
-                $result['cancellation_note'] = $donation->cancellation_note;
-                $result['collection_version'] = $donation->collection_version;
-                $result['details_version'] = $donation->details_version;
-                if ($organization->kind === 'coordinator') {
-                    $result['donor_contact'] = $donation->donor->contactDetails();
-                }
+        $result = $donation->summaryFor($organization);
+        $allocations = $receiver ? $donation->allocations->where('receiver_id', $organization->id)->whereNull('cancelled_at') : $donation->allocations;
+        if (! $receiver) {
+            $result['pickup_address'] = $donation->pickup_address;
+            $result['requested_pickup_date'] = $donation->pickup_date;
+            $result['pickup'] = $donation->pickupPlan();
+            $result['cancelled_at'] = $donation->cancelled_at;
+            $result['cancellation_note'] = $donation->cancellation_note;
+            $result['collection_version'] = $donation->collection_version;
+            $result['details_version'] = $donation->details_version;
+            if ($organization->kind === 'coordinator') {
+                $result['donor_contact'] = $donation->donor->contactDetails();
             }
         }
 
-        if ($detail && $organization->kind !== 'donor') {
+        if ($organization->kind !== 'donor') {
             $clock = now();
             $result['allocations'] = $allocations->values()->map(fn (Allocation $item) => $item->only([
                 'id', 'receiver_id', 'quantity', 'received_quantity', 'receipt_note', 'received_at',
@@ -690,7 +713,7 @@ class DonationController extends Controller
             ] + $item->receiptSchedule($clock));
         }
 
-        return $result + $totals;
+        return $result;
     }
 
     private function pickupQueue(Collection $donations, Carbon $clock): array

@@ -70,7 +70,3 @@ export async function relayRequest(path, { body, signal, method = body === undef
 
 export const donationReference = (id) => 'FR-' + String(id).padStart(4, '0');
 export const pickupWindow = (plan) => plan?.starts_at && plan.ends_at ? plan.starts_at + '–' + plan.ends_at : '';
-
-export function searchText(value) {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
-}

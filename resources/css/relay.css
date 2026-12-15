@@ -250,6 +250,7 @@ p { color: var(--muted); }
 .donations-panel { background: #fff; border: 1px solid var(--border); border-radius: .85rem; }
 .list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem; }
 .list-heading p { margin-top: .28rem; font-size: .82rem; }
+.donation-load-error { margin: 0 1rem 1rem; }
 .list-controls { display: flex; flex-wrap: wrap; gap: .55rem; min-width: 0; }
 .list-controls select { width: auto; max-width: 100%; font-size: .85rem; }
 .filter-search { display: flex; align-items: center; gap: .45rem; padding: .4rem .55rem; border: 1px solid #a9bbb0; border-radius: .5rem; color: var(--muted); min-height: 44px; }

@@ -107,6 +107,7 @@ const french = {
   'Announce a donation': 'Annoncer un don',
   'Try again': 'Réessayer',
   'Loading donation…': 'Chargement du don…',
+  'Loading donations…': 'Chargement des dons…',
   'Opening workspace…': 'Ouverture de l’espace…',
   'Close dialog': 'Fermer la fenêtre',
   'Saving…': 'Enregistrement…',

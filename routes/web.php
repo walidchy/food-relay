@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DonationController;
+use App\Http\Controllers\DonationIndexController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
@@ -31,6 +32,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/team/members/{id}/access', [TeamController::class, 'changeAccess'])->whereNumber('id');
         Route::get('/donations/report', [ReportController::class, 'show']);
         Route::get('/donations/export', [ReportController::class, 'export']);
+        Route::get('/donations', DonationIndexController::class);
         Route::post('/donations', [DonationController::class, 'store']);
         Route::get('/donations/{id}', [DonationController::class, 'show'])->whereNumber('id');
         Route::patch('/donations/{id}', [DonationController::class, 'update'])->whereNumber('id');
