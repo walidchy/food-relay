@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Bell, Boxes, CalendarDays, CircleAlert, CircleCheck,
+  ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert,
   ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
@@ -11,6 +11,7 @@ import DiscrepancyBoard from './DiscrepancyBoard';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
+import OperationsOverview from './OperationsOverview';
 import useNotificationCount from './useNotificationCount';
 import TeamBoard from './TeamBoard';
 import InviteEntry from './InviteEntry';
@@ -62,6 +63,9 @@ function workspaceLocation(role) {
   const status = params.get('status');
   if (view === 'dispatch') {
     return { view, status: Object.hasOwn(dispatchStages, status) ? status : 'ready' };
+  }
+  if (view === 'pickups') {
+    return { view, status: ['today', 'upcoming', 'overdue'].includes(status) ? status : '' };
   }
   const allowedStatus = (status === 'pending' || Object.hasOwn(statuses, status))
     && (role !== 'receiver' || !['announced', 'ready'].includes(status));
@@ -179,30 +183,6 @@ function AccountPanel({ user, onPasswordChanged }) {
       <Field label="New password"><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></Field>
       <Field label="Confirm new password"><input name="password_confirmation" type="password" autoComplete="new-password" minLength={12} maxLength={72} required /></Field>
     </ActionForm>
-  </section>;
-}
-
-function Overview({ donations, filter, dispatchCount, overdueCount, discrepancyCount, onDispatch, onOverdue, onPickups, onDiscrepancies }) {
-  const { number: formatNumber, t } = useLocale();
-  const stats = [
-    { label: 'Total donations', number: donations.length, icon: Boxes, key: '', tone: 'mint' },
-    { label: 'Awaiting collection', number: donations.filter((d) => d.status === 'announced').length, icon: CalendarDays, key: 'announced', tone: 'blue' },
-    { label: 'Awaiting receipt', number: donations.filter((d) => d.pending > 0).length, icon: CircleCheck, key: 'pending', tone: 'purple' },
-    { label: 'Open discrepancies', number: discrepancyCount ?? donations.filter((d) => d.shortage > 0).length, icon: CircleAlert, key: 'shortage', tone: 'amber' },
-  ];
-  if (dispatchCount != null) {
-    stats.splice(2, 0, { label: 'Deliveries to dispatch', number: dispatchCount, icon: Truck, key: 'dispatch', tone: 'mint' });
-    stats.splice(4, 0, { label: 'Overdue receipts', number: overdueCount, icon: CircleAlert, key: 'overdue', tone: 'amber' });
-  }
-  const actions = { dispatch: onDispatch, overdue: onOverdue, announced: onPickups, shortage: onDiscrepancies };
-  return <section aria-label={t('Donation totals')} className="metrics">
-    {stats.map(({ label, number, icon: Icon, key, tone }) => <button type="button" key={label} className="metric"
-      onClick={actions[key] ?? (() => filter(key))}>
-      <span className={'metric-icon ' + tone}><Icon size={20} aria-hidden="true" /></span>
-      <ArrowUpRight size={15} className="metric-arrow" aria-hidden="true" />
-      <strong>{formatNumber(number)}</strong>
-      <span>{t(label)}</span>
-    </button>)}
   </section>;
 }
 
@@ -437,7 +417,7 @@ function Workspace({ data, refresh, onLogout }) {
           </div>
         </div>
         <div className="content-body">
-          <header className="page-heading">
+          <header className={view === 'overview' ? 'page-heading overview-heading' : 'page-heading'}>
             <div>
               <h1>{t(title)}</h1>
               <p>{t(description)}</p>
@@ -450,7 +430,8 @@ function Workspace({ data, refresh, onLogout }) {
           : view === 'reports' ? <ReportPanel /> : view === 'team' ? (
             <TeamBoard onPartnersChanged={refresh} />
           ) : view === 'pickups' ? (
-            <PickupBoard pickups={pickups} timezone={pickupTimezone} onOpen={open} onRefresh={refresh} />
+            <PickupBoard pickups={pickups} timezone={pickupTimezone} stage={status || 'all'} setStage={(value) => setStatus(value === 'all' ? '' : value)}
+              onOpen={open} onRefresh={refresh} />
           ) : view === 'dispatch' ? (
             <DispatchBoard deliveries={dispatches} stage={status || 'ready'} setStage={setStatus}
               receiptWindowHours={receiptWindowHours} onOpen={open} onSaved={reload} onRefresh={refresh} />
@@ -459,14 +440,7 @@ function Workspace({ data, refresh, onLogout }) {
           ) : view === 'account' ? (
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
-            {view === 'overview' && <Overview donations={donations}
-              filter={(value) => navigate('donations', value)}
-              dispatchCount={coordinator ? dispatches.filter((delivery) => delivery.awaiting_dispatch).length : null}
-              overdueCount={coordinator ? dispatches.filter((delivery) => delivery.receipt_overdue).length : null}
-              discrepancyCount={coordinator ? discrepancies.length : null}
-              onDispatch={() => navigate('dispatch')} onPickups={coordinator ? () => navigate('pickups') : undefined}
-              onOverdue={() => navigate('dispatch', 'overdue')}
-              onDiscrepancies={coordinator ? () => navigate('discrepancies') : undefined} />}
+            {view === 'overview' && <OperationsOverview data={data} navigate={navigate} onOpen={open} />}
             <DonationList key={view} donations={donations} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}

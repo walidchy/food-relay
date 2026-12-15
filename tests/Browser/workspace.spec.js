@@ -68,6 +68,12 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
   try {
     await test.step('Create partners and accept single-use invitations', async () => {
       await signIn(coordinator, 'coordinator@example.test');
+      await expect(coordinator.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+      await expect(coordinator.getByRole('heading', { name: 'Today’s pickups' })).toBeVisible();
+      await button(coordinator, 'View planner').click();
+      await expect(coordinator).toHaveURL(/view=pickups&status=today/);
+      await expect(button(coordinator, 'Today 0')).toHaveAttribute('aria-pressed', 'true');
+      await nav(coordinator, 'Overview').click();
       await expect(coordinator.getByText('Fictional demo data', { exact: true })).toHaveCount(0);
       if (new URL(baseURL).protocol === 'https:') {
         const cookies = await coordinator.context().cookies();
@@ -189,7 +195,9 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
     });
 
     await test.step('Resolve both outcomes and verify the report and CSV', async () => {
-      await nav(coordinator, 'Discrepancies').click();
+      await nav(coordinator, 'Overview').click();
+      await button(coordinator, 'Open discrepancies 1').click();
+      await expect(coordinator).toHaveURL(/view=discrepancies/);
       const delivery = coordinator.getByRole('article').filter({ hasText: product });
       const resolution = await openForm(delivery, 'Resolve discrepancy');
       await field(resolution, 'Quantity to resolve').fill('1');

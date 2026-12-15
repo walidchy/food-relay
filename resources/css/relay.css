@@ -182,6 +182,72 @@ p { color: var(--muted); }
 .blue { color: #1d5688; background: #e8f0fa; }
 .purple { color: #594279; background: #f0ebf9; }
 .amber { color: #7b4b16; background: #fff0d9; }
+.overview-heading {
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 4vw, 2.25rem);
+  border: 1px solid #174b39;
+  border-radius: 1rem;
+  background: linear-gradient(108deg, #103a2e 18%, #1d5944 100%);
+  color: #fff;
+  align-items: center;
+}
+.overview-heading h1 { font-size: clamp(1.85rem, 3.6vw, 2.8rem); }
+.overview-heading p { color: #d2e7db; }
+.overview-heading .primary { background: #c6eed4; color: #103a2e; }
+.overview-heading .primary:hover:enabled { background: #e0f7e7; }
+.overview-heading :focus-visible { outline-color: #b2edcb; }
+.overview-metrics .metric { padding: clamp(.7rem, 1.75vw, 1.1rem); border-radius: .85rem; min-height: 7.75rem; }
+.overview-metrics .metric strong { font-size: clamp(1.5rem, 2.4vw, 2.15rem); }
+.overview-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr); gap: .85rem; margin-bottom: 1.2rem; }
+.overview-panel { min-width: 0; }
+.overview-panel-heading { padding: .95rem 1rem; }
+.overview-panel-heading p { margin-top: .25rem; font-size: .82rem; }
+.overview-panel-heading-action { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .35rem .6rem; }
+.overview-text-button {
+  border: 0;
+  border-radius: .4rem;
+  background: transparent;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .82rem;
+  font-weight: 700;
+  padding: .3rem .42rem;
+  min-height: 44px;
+}
+.overview-text-button:hover { background: #eff6f0; }
+.overview-rows { margin: 0; padding: 0; list-style: none; }
+.overview-rows li { border-top: 1px solid var(--border); }
+.overview-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: .62rem;
+  align-items: center;
+  padding: .58rem 1rem;
+  min-height: 56px;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.overview-row:hover { background: #f5faf6; }
+.overview-row:focus-visible { outline-offset: -3px; }
+.overview-rows li:last-child .overview-row { border-radius: 0 0 .85rem .85rem; }
+.overview-row-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: .6rem; }
+.overview-count { background: #fff0d9; color: #7b4b16; padding: .18rem .45rem; border-radius: .42rem; font-weight: 700; }
+.overview-window { color: var(--muted); font-size: .77rem; text-align: end; font-variant-numeric: tabular-nums; }
+.overview-pickup-row small { display: block; color: var(--muted); margin-top: .14rem; font-size: .73rem; }
+.overview-empty { display: flex; align-items: center; gap: .7rem; padding: 1rem; min-height: 74px; border-top: 1px solid var(--border); font-size: .86rem; }
+.overview-empty svg { color: var(--accent); flex-shrink: 0; }
+@media (max-width: 1060px) { .overview-columns { grid-template-columns: 1fr; } }
+@media (max-width: 410px) {
+  .overview-pickup-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .overview-pickup-row .overview-window { grid-column: 2; grid-row: 2; text-align: start; }
+  .overview-pickup-row > svg { grid-column: 3; grid-row: 1; }
+}
 .donations-panel { background: #fff; border: 1px solid var(--border); border-radius: .85rem; }
 .list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem; }
 .list-heading p { margin-top: .28rem; font-size: .82rem; }
@@ -340,8 +406,8 @@ tbody tr:hover { background: #f8fbf8; }
   .login-side { padding-block: 1.6rem; }
   .sidebar { height: auto; position: static; padding: .65rem .8rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .55rem; }
   .network-name { grid-column: 1 / -1; margin: 0 .35rem; }
-  .sidebar nav { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; }
-  .sidebar nav a { padding-inline: .55rem; font-size: .85rem; }
+  .sidebar nav { grid-column: 1 / -1; grid-row: 3; display: flex; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+  .sidebar nav a { flex: 0 0 auto; padding-inline: .55rem; font-size: .85rem; }
   .sidebar-user { grid-column: 2; grid-row: 1; padding: 0; margin: 0; border: 0; }
   .sidebar-user div, .sidebar-user .avatar { display: none; }
   .table-wrap { overflow: visible; }

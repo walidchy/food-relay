@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import QueueControls from './QueueControls';
 import PartnerContact from './PartnerContact';
@@ -7,17 +7,16 @@ import { donationReference, pickupWindow } from './relay-data';
 
 const phases = { today: 'Today', upcoming: 'Upcoming', overdue: 'Overdue' };
 
-export default function PickupBoard({ pickups, timezone, onOpen, onRefresh }) {
+export default function PickupBoard({ pickups, timezone, stage, setStage, onOpen, onRefresh }) {
   const { displayDate, qty, t } = useLocale();
-  const [view, setView] = useState('all');
-  const visible = view === 'all' ? pickups : pickups.filter(({ phase }) => phase === view);
+  const visible = stage === 'all' ? pickups : pickups.filter(({ phase }) => phase === stage);
   const options = [
     { id: 'all', name: 'All pickups', count: pickups.length },
     ...Object.entries(phases).map(([id, name]) => ({ id, name, count: pickups.filter(({ phase }) => phase === id).length })),
   ];
 
   return <section className="donations-panel dispatch-board" aria-label={t('Pickup planner')}>
-    <QueueControls label="Pickup filters" options={options} value={view} onChange={setView} onRefresh={onRefresh} />
+    <QueueControls label="Pickup filters" options={options} value={stage} onChange={setStage} onRefresh={onRefresh} />
     <p className="pickup-timezone">{t('Times are in {timezone}.', { timezone })}</p>
     {visible.length === 0 ? <div className="empty-state" role="status">
       <CalendarDays size={24} aria-hidden="true" />
