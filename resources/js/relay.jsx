@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, RefreshCw, Sprout, Truck, Users,
+  ArrowRight, Bell, Building2, CalendarDays, ChartColumnIncreasing, CircleAlert, CircleCheck,
+  LayoutDashboard, Link, LogOut, Menu, Package, PackageOpen, Plus, RefreshCw, Settings2, Sprout, Truck, UsersRound, X,
 } from 'lucide-react';
 import { demo, relayRequest, roleNames, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
@@ -11,7 +11,7 @@ import DiscrepancyBoard from './DiscrepancyBoard';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
-import OperationsOverview from './OperationsOverview';
+import OperationsOverview, { OverviewHeading } from './OperationsOverview';
 import DonationList from './DonationList';
 import useNotificationCount from './useNotificationCount';
 import TeamBoard from './TeamBoard';
@@ -25,11 +25,11 @@ const demoAccounts = {
 };
 const workspacePages = {
   overview: {
-    label: 'Overview', icon: LayoutGrid, title: 'Donation overview',
+    label: 'Overview', icon: LayoutDashboard, title: 'Donation overview',
     description: 'Follow collections and deliveries across your workspace.',
   },
   donations: {
-    label: 'Donations', icon: ClipboardList, title: 'Donations',
+    label: 'Donations', icon: PackageOpen, title: 'Donations',
     description: 'Find donations and open their delivery records.',
   },
   pickups: {
@@ -45,16 +45,21 @@ const workspacePages = {
     description: 'Review deliveries with shortages and record what happened to the missing quantity.',
   },
   team: {
-    label: 'Team', icon: Users, title: 'Team', coordinator: true,
+    label: 'Team', icon: UsersRound, title: 'Team', coordinator: true,
     description: 'Manage organizations, invitations and workspace access.',
   },
   reports: {
-    label: 'Reports', icon: BarChart3, title: 'Reports', coordinator: true,
+    label: 'Reports', icon: ChartColumnIncreasing, title: 'Reports', coordinator: true,
     description: 'Review quantities, deliveries and open discrepancies for a selected period.',
   },
-  account: { label: 'Account', icon: KeyRound, title: 'Account', description: 'Manage your sign-in details.' },
+  account: { label: 'Account', icon: Settings2, title: 'Account', description: 'Manage your sign-in details.' },
   inbox: { title: 'Notifications', description: 'Pickup, dispatch and receipt updates for your workspace.' },
 };
+
+const sidebarGroups = [
+  { label: 'Operations', pages: ['overview', 'donations', 'pickups', 'dispatch', 'discrepancies'] },
+  { label: 'Management', pages: ['reports', 'team', 'account'] },
+];
 
 function workspaceLocation(role) {
   const params = new URLSearchParams(window.location.search);
@@ -144,25 +149,58 @@ function Login({ onLoggedIn, notice }) {
 
 function WorkspaceNav({ user, network, view, navigate, onLogout }) {
   const { t } = useLocale();
-  const pages = Object.entries(workspacePages).filter(([, page]) => page.label && (!page.coordinator || user.role === 'coordinator'));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const sidebar = useRef(null);
+  const toggle = useRef(null);
+  const panelId = useId();
+  const coordinator = user.role === 'coordinator';
+  const closeMenu = () => {
+    setMenuOpen(false);
+    toggle.current?.focus();
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event) => {
+      if (!sidebar.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [menuOpen]);
+
   return (
-    <aside className="sidebar">
-      <Brand />
-      <p className="network-name">{network}</p>
-      <nav aria-label={t('Workspace')}>
-        {pages.map(([id, { label, icon: Icon }]) => <a key={id} href={workspaceUrl(id).href}
-          aria-current={view === id ? 'page' : undefined} onClick={(event) => {
-            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            navigate(id);
-          }}>
-          <Icon size={19} aria-hidden="true" />{t(label)}
-        </a>)}
-      </nav>
-      <div className="sidebar-user">
-        <span className="avatar" aria-hidden="true">{user.name.split(/\s+/).slice(0, 2).map((piece) => piece[0]).join('')}</span>
-        <div><strong>{user.name}</strong><span>{t(roleNames[user.role])}</span></div>
-        <button type="button" className="sign-out" onClick={onLogout} aria-label={t('Sign out')}><LogOut size={18} /></button>
+    <aside className="sidebar" ref={sidebar} data-menu-open={menuOpen} onKeyDown={(event) => {
+      if (event.key === 'Escape' && menuOpen) closeMenu();
+    }}>
+      <div className="sidebar-heading">
+        <Brand />
+        <button type="button" ref={toggle} className="sidebar-toggle" aria-label={t('Workspace menu')}
+          aria-expanded={menuOpen} aria-controls={panelId} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
+      </div>
+      <div className="sidebar-panel" id={panelId}>
+        <div className="sidebar-network"><Building2 size={18} aria-hidden="true" /><p>{network}</p></div>
+        <nav aria-label={t('Workspace')}>
+          {sidebarGroups.map(({ label, pages }) => <div className="sidebar-group" key={label}>
+            {coordinator && <p className="sidebar-group-label">{t(label)}</p>}
+            {pages.filter(id => coordinator || !workspacePages[id].coordinator).map(id => {
+              const { label, icon: Icon } = workspacePages[id];
+              return <a key={id} href={workspaceUrl(id).href} aria-current={view === id ? 'page' : undefined} onClick={(event) => {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (menuOpen) closeMenu();
+                navigate(id);
+              }}><Icon size={19} strokeWidth={1.85} aria-hidden="true" />{t(label)}</a>;
+            })}
+          </div>)}
+        </nav>
+        <div className="sidebar-user">
+          <span className="avatar" aria-hidden="true">{user.name.trim().split(/\s+/).slice(0, 2).map((piece) => piece[0]).join('')}</span>
+          <div><strong>{user.name}</strong><span>{t(roleNames[user.role])}</span></div>
+          <button type="button" className="sign-out" onClick={onLogout} aria-label={t('Sign out')} title={t('Sign out')}>
+            <LogOut size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </aside>
   );
@@ -278,6 +316,7 @@ function Workspace({ data, refresh, onLogout }) {
     setLocation({ view: target, status: nextStatus });
     setMessage('');
     setSearch('');
+    if (target !== view) window.scrollTo(0, 0);
   };
   const open = (id) => {
     const url = new URL(window.location.href);
@@ -351,14 +390,15 @@ function Workspace({ data, refresh, onLogout }) {
           </div>
         </div>
         <div className="content-body">
-          <header className={view === 'overview' ? 'page-heading overview-heading' : 'page-heading'}>
+          {view === 'overview' ? <OverviewHeading title={title} description={description} date={pickupToday} onRefresh={refresh}
+            onCreate={user.role === 'receiver' ? null : () => setNewDonation(true)} /> : <header className="page-heading">
             <div>
               <h1>{t(title)}</h1>
               <p>{t(description)}</p>
             </div>
-            {(view === 'overview' || view === 'donations') && user.role !== 'receiver' &&
+            {view === 'donations' && user.role !== 'receiver' &&
               <button type="button" className="button primary" onClick={() => setNewDonation(true)}><Plus size={19} aria-hidden="true" /> {t('New donation')}</button>}
-          </header>
+          </header>}
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
           {view === 'inbox' ? <NotificationPanel key={inboxRevision} unreadCount={unread} onCount={applyUnread} onOpen={open} />
           : view === 'reports' ? <ReportPanel /> : view === 'team' ? (

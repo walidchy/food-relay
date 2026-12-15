@@ -1,15 +1,59 @@
-import React from 'react';
-import { ArrowRight, ArrowUpRight, CalendarDays, CalendarX2, CircleAlert, CircleCheck, ClipboardList, Clock3, PackageCheck, Truck } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, ArrowUpRight, CalendarClock, CalendarDays, CalendarX2, CircleAlert, CircleCheck, Clock3, PackageCheck, PackageOpen, Plus, RefreshCw, Truck } from 'lucide-react';
 import { useLocale } from './RelayLocale';
 import { donationReference, pickupWindow } from './relay-data';
 
+export function OverviewHeading({ title, description, date, onRefresh, onCreate }) {
+  const { displayDate, t } = useLocale();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [updated, setUpdated] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError('');
+    setUpdated(false);
+    try {
+      await onRefresh();
+      setUpdated(true);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return <>
+    <header className="page-heading overview-heading">
+      <div className="overview-intro">
+        <div className="overview-date"><CalendarDays size={15} aria-hidden="true" /><time dateTime={date}>{displayDate(date)}</time></div>
+        <h1>{t(title)}</h1>
+        <p>{t(description)}</p>
+      </div>
+      <div className="overview-actions">
+        {onCreate && <button type="button" className="button primary" onClick={onCreate}>
+          <Plus size={19} aria-hidden="true" />{t('New donation')}
+        </button>}
+        <button type="button" className="icon-button overview-refresh" aria-label={t('Refresh overview')}
+          title={t('Refresh overview')} onClick={refresh} disabled={loading} aria-busy={loading}>
+          <RefreshCw size={17} aria-hidden="true" />
+        </button>
+      </div>
+      <span role="status" className="sr-only">{updated && t('Overview updated.')}</span>
+    </header>
+    {error && <p className="error-note overview-error" role="alert">{t(error)}</p>}
+  </>;
+}
+
 function MetricCards({ metrics, navigate }) {
   const { number, t } = useLocale();
-  return <section aria-label={t('Donation totals')} className="metrics overview-metrics">
+  return <section aria-label={t('Donation totals')} className="metrics">
     {metrics.map(({ label, value, icon: Icon, tone, view, status }) => <button type="button" key={label} className="metric"
       onClick={() => navigate(view, status)}>
-      <span className={'metric-icon ' + tone}><Icon size={19} aria-hidden="true" /></span>
-      <ArrowUpRight size={16} className="metric-arrow" aria-hidden="true" />
+      <span className="metric-top">
+        <span className={'metric-icon ' + tone}><Icon size={21} strokeWidth={1.8} aria-hidden="true" /></span>
+        <ArrowUpRight size={17} className="metric-arrow" aria-hidden="true" />
+      </span>
       <strong>{number(value)}</strong>
       <span>{t(label)}</span>
     </button>)}
@@ -21,8 +65,8 @@ function AttentionQueue({ queues, navigate }) {
   const active = queues.filter(({ count }) => count > 0);
   return <section className="donations-panel overview-panel" aria-labelledby="attention-title">
     <header className="overview-panel-heading">
+      <span className="overview-panel-icon amber"><CircleAlert size={19} aria-hidden="true" /></span>
       <h2 id="attention-title">{t('Needs attention')}</h2>
-      <p>{t('Exceptions that need a coordinator.')}</p>
     </header>
     {active.length ? <ul className="overview-rows">
       {active.map(({ label, count, icon: Icon, view, status }) => <li key={label}>
@@ -39,40 +83,55 @@ function AttentionQueue({ queues, navigate }) {
   </section>;
 }
 
-function TodaysPickups({ pickups, date, onOpen, navigate }) {
+function PickupRows({ pickups, showDate, onOpen }) {
   const { displayDate, t } = useLocale();
+  return <ul className="overview-rows">
+    {pickups.map(({ id, product, donor, pickup }) => <li key={id}>
+      <button type="button" className="overview-row overview-pickup-row" onClick={() => onOpen(id)}>
+        <span className="overview-row-icon mint"><PackageOpen size={18} aria-hidden="true" /></span>
+        <span><strong>{product}</strong><small>{donor} · {donationReference(id)}</small></span>
+        <span className="overview-window">
+          {showDate && <time dateTime={pickup.date}>{displayDate(pickup.date)}</time>}
+          <span>{pickupWindow(pickup) || t('No time window')}</span>
+        </span>
+        <ArrowRight size={17} aria-hidden="true" />
+      </button>
+    </li>)}
+  </ul>;
+}
+
+function TodaysPickups({ pickups, onOpen, navigate }) {
+  const { t } = useLocale();
+  const today = pickups.filter(({ phase }) => phase === 'today').slice(0, 3);
+  const upcoming = pickups.filter(({ phase }) => phase === 'upcoming').slice(0, 2);
   return <section className="donations-panel overview-panel" aria-labelledby="today-title">
-    <header className="overview-panel-heading overview-panel-heading-action">
-      <div><h2 id="today-title">{t('Today’s pickups')}</h2><p><time dateTime={date}>{displayDate(date)}</time></p></div>
+    <header className="overview-panel-heading">
+      <span className="overview-panel-icon mint"><CalendarClock size={19} aria-hidden="true" /></span>
+      <h2 id="today-title">{t('Today’s pickups')}</h2>
       <button type="button" className="overview-text-button" onClick={() => navigate('pickups', 'today')}>
         {t('View planner')}<ArrowUpRight size={16} aria-hidden="true" />
       </button>
     </header>
-    {pickups.length ? <ul className="overview-rows">
-      {pickups.slice(0, 3).map(({ id, product, donor, pickup }) => <li key={id}>
-        <button type="button" className="overview-row overview-pickup-row" onClick={() => onOpen(id)}>
-          <span className="overview-row-icon mint"><CalendarDays size={18} aria-hidden="true" /></span>
-          <span><strong>{product}</strong><small>{donor} · {donationReference(id)}</small></span>
-          <span className="overview-window">{pickupWindow(pickup) || t('No time window')}</span>
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
-      </li>)}
-    </ul> : <div className="overview-empty"><CalendarDays size={23} aria-hidden="true" />
+    {today.length ? <PickupRows pickups={today} onOpen={onOpen} /> : <div className="overview-empty"><CalendarDays size={23} aria-hidden="true" />
       <p>{t('No pickups are planned for today.')}</p>
     </div>}
+    {upcoming.length > 0 && <>
+      <h3 className="overview-agenda-title">{t('Upcoming')}</h3>
+      <PickupRows pickups={upcoming} showDate onOpen={onOpen} />
+    </>}
   </section>;
 }
 
 export default function OperationsOverview({ data, navigate, onOpen }) {
-  const { user, dashboard, pickups, dispatches, discrepancies, pickup_today: today } = data;
+  const { user, dashboard, pickups, dispatches, discrepancies } = data;
   const coordinator = user.role === 'coordinator';
   const receiver = user.role === 'receiver';
   const metrics = [
-    { label: 'Total donations', value: dashboard.donations, icon: ClipboardList, tone: 'mint', view: 'donations' },
+    { label: 'Total donations', value: dashboard.donations, icon: PackageOpen, tone: 'mint', view: 'donations' },
     ...(coordinator ? [
-      { label: 'Awaiting collection', value: pickups.length, icon: CalendarDays, tone: 'blue', view: 'pickups' },
+      { label: 'Awaiting collection', value: pickups.length, icon: CalendarClock, tone: 'blue', view: 'pickups' },
       { label: 'Deliveries to dispatch', value: dispatches.filter((item) => item.awaiting_dispatch).length, icon: Truck, tone: 'purple', view: 'dispatch', status: 'ready' },
-      { label: 'Awaiting receipt', value: dispatches.filter((item) => !item.awaiting_dispatch).length, icon: PackageCheck, tone: 'mint', view: 'dispatch', status: 'in_transit' },
+      { label: 'Awaiting receipt', value: dispatches.filter((item) => !item.awaiting_dispatch).length, icon: PackageCheck, tone: 'amber', view: 'dispatch', status: 'in_transit' },
     ] : [
       { label: receiver ? 'Awaiting dispatch' : 'Awaiting collection',
         value: dashboard.awaiting_pickup_or_dispatch,
@@ -94,7 +153,7 @@ export default function OperationsOverview({ data, navigate, onOpen }) {
           icon: Clock3, view: 'dispatch', status: 'followups' },
         { label: 'Open discrepancies', count: discrepancies.length, icon: PackageCheck, view: 'discrepancies' },
       ]} />
-      <TodaysPickups pickups={pickups.filter(({ phase }) => phase === 'today')} date={today} onOpen={onOpen} navigate={navigate} />
+      <TodaysPickups pickups={pickups} onOpen={onOpen} navigate={navigate} />
     </div>}
   </>;
 }

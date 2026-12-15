@@ -88,6 +88,8 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await signIn(coordinator, 'coordinator@example.test');
       await expect(coordinator.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
       await expect(coordinator.getByRole('heading', { name: 'Today’s pickups' })).toBeVisible();
+      await button(coordinator, 'Refresh overview').click();
+      await expect(coordinator.getByRole('status').filter({ hasText: 'Overview updated.' })).toHaveText('Overview updated.');
       await button(coordinator, 'View planner').click();
       await expect(coordinator).toHaveURL(/view=pickups&status=today/);
       await expect(button(coordinator, 'Today 0')).toHaveAttribute('aria-pressed', 'true');
@@ -111,13 +113,22 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(kitchen.getByText('Kitchen side entrance', { exact: true })).toBeVisible();
       await invite(coordinator, donor, 'Browser Donor', 'donor@example.test', 'Browser Market · Donor');
       await invite(coordinator, receiver, 'Browser Receiver', 'receiver@example.test', 'Browser Kitchen · Receiving site');
+      const menu = button(receiver, 'Workspace menu');
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await menu.click();
+      await expect(nav(receiver, 'Donations')).toBeVisible();
       await expect(nav(receiver, 'Team')).toHaveCount(0);
+      await receiver.keyboard.press('Escape');
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(menu).toBeFocused();
       expect(await size(receiver)).toBe(true);
     });
 
     await test.step('Change a password and invalidate an older session', async () => {
       await signIn(previousSession, 'receiver@example.test');
+      await button(receiver, 'Workspace menu').click();
       await nav(receiver, 'Account').click();
+      await expect(button(receiver, 'Workspace menu')).toHaveAttribute('aria-expanded', 'false');
       await field(receiver, 'Current password').fill(password);
       await field(receiver, 'New password').fill('BrowserChangedPassword2026!');
       await field(receiver, 'Confirm new password').fill('BrowserChangedPassword2026!');
@@ -239,7 +250,9 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(detail.getByText('One crate damaged.', { exact: true })).toBeVisible();
       await button(detail, 'Close dialog').click();
       await field(receiver, 'Language').selectOption('fr');
+      await button(receiver, 'Menu de l’espace de travail').click();
       await expect(nav(receiver, 'Compte')).toBeVisible();
+      await receiver.keyboard.press('Escape');
       expect(await size(receiver)).toBe(true);
 
       await nav(coordinator, 'Reports').click();
@@ -271,6 +284,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
 
       await receiver.goto('/?view=team');
       await expect(receiver.getByRole('heading', { name: 'Vue d’ensemble des dons' })).toBeVisible();
+      await button(receiver, 'Menu de l’espace de travail').click();
       await expect(nav(receiver, 'Équipe')).toHaveCount(0);
     });
 
