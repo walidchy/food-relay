@@ -38,7 +38,7 @@ A coordinator can correct the collected quantity or a receipt with a reason. The
 
 In **Team**, coordinators can create partner organizations, save addresses and operational contacts, and generate invitation links. Links expire after 48 hours and are used once. Suspending a member invalidates their sessions. Signed-in members can change their password in **Account**, which signs out their other sessions.
 
-Open **Reports** to review an inclusive pickup date range. Reports use the confirmed date when available. Quantities stay separate by unit and are grouped by receiving site and by week or month. Canceled donations are counted separately. The export uses the same date range.
+Open **Reports** to review an inclusive pickup date range. Reports use the confirmed date when available. Quantities stay separate by unit and are grouped by receiving site and by week or month. Receipt totals distinguish open overdue deliveries from receipts recorded after their deadlines. Canceled donations are counted separately. The export uses the same date range.
 
 **Notifications** shows updates relevant to the signed-in role. Opening a notification marks it as read and opens its donation. **Mark all as read** covers the updates fetched in that inbox. The unread badge refreshes while the page is visible.
 

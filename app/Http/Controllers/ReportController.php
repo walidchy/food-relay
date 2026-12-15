@@ -18,7 +18,8 @@ class ReportController extends Controller
     {
         $organization = $this->organization($request, ['coordinator']);
         $dates = $this->dates($request, true);
-        $today = now(config('relay.pickup_timezone'))->startOfDay();
+        $clock = now(config('relay.pickup_timezone'));
+        $today = $clock->copy()->startOfDay();
         $from = $dates['from'] ?? $today->copy()->subDays(29)->toDateString();
         $to = $dates['to'] ?? $today->toDateString();
         $byWeek = Carbon::parse($from)->diffInDays(Carbon::parse($to)) < 90;
@@ -32,7 +33,7 @@ class ReportController extends Controller
         $sites = [];
 
         $this->donations($organization, ['from' => $from, 'to' => $to])->with('allocations.receiver:id,name')
-            ->chunkById(200, function (Collection $donations) use (&$counts, &$units, &$buckets, &$sites, $byWeek) {
+            ->chunkById(200, function (Collection $donations) use (&$counts, &$units, &$buckets, &$sites, $byWeek, $clock) {
                 foreach ($donations as $donation) {
                     $counts['donations']++;
                     if ($donation->cancelled_at !== null) {
@@ -67,7 +68,7 @@ class ReportController extends Controller
                     $buckets[$unit][$bucket]['received'] += $totals['received'];
 
                     foreach ($donation->allocations->whereNull('cancelled_at') as $allocation) {
-                        $this->addDelivery($sites, $allocation, $unit);
+                        $this->addDelivery($sites, $allocation, $unit, $clock);
                     }
                 }
             });
@@ -79,6 +80,8 @@ class ReportController extends Controller
         }
         unset($periods);
         usort($sites, fn ($a, $b) => strnatcasecmp($a['site'], $b['site']) ?: strcmp($a['unit'], $b['unit']));
+        $counts['overdue_receipts'] = array_sum(array_column($sites, 'overdue_receipts'));
+        $counts['late_receipts'] = array_sum(array_column($sites, 'late_receipts'));
 
         return response()->json([
             'period' => ['from' => $from, 'to' => $to, 'interval' => $byWeek ? 'week' : 'month'],
@@ -132,17 +135,22 @@ class ReportController extends Controller
             ->when($dates['to'] ?? null, fn ($query, $date) => $query->whereRaw('coalesce(scheduled_pickup_date, pickup_date) <= ?', [$date]));
     }
 
-    private function addDelivery(array &$sites, Allocation $allocation, string $unit): void
+    private function addDelivery(array &$sites, Allocation $allocation, string $unit, Carbon $clock): void
     {
         $key = $allocation->receiver_id.':'.$unit;
         $sites[$key] ??= [
             'id' => $allocation->receiver_id, 'site' => $allocation->receiver->name, 'unit' => $unit,
             'received' => 0, 'receipts' => 0, 'pending' => 0, 'unresolved' => 0,
+            'overdue_receipts' => 0, 'late_receipts' => 0,
         ];
         $sites[$key]['received'] += $allocation->received_quantity ?? 0;
         $sites[$key]['receipts'] += (int) ($allocation->received_quantity !== null);
         $sites[$key]['pending'] += (int) ($allocation->received_quantity === null && ! $allocation->awaitingDispatch());
         $sites[$key]['unresolved'] += $allocation->unresolvedQuantity();
+        $schedule = $allocation->receiptSchedule($clock);
+        $sites[$key]['overdue_receipts'] += (int) $schedule['receipt_overdue'];
+        $deadline = $schedule['receipt_due_at'];
+        $sites[$key]['late_receipts'] += (int) ($deadline !== null && $allocation->received_at?->gt($deadline));
     }
 
     private function csvText(string $value): string

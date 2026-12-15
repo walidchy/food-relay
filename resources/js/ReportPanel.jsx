@@ -12,6 +12,8 @@ const counterNames = {
   awaiting_pickup: 'Awaiting collection',
   awaiting_dispatch: 'Deliveries to dispatch',
   awaiting_receipt: 'Deliveries awaiting receipt',
+  overdue_receipts: 'Overdue receipts',
+  late_receipts: 'Receipts recorded late',
   open_discrepancies: 'Donations with a discrepancy',
 };
 
@@ -19,7 +21,7 @@ function ReportCounts({ counts }) {
   const { number, t } = useLocale();
   return <dl className="report-counts" aria-label={t('Period totals')}>
     {Object.entries(counterNames).map(([key, label]) => (
-      <div className={key === 'open_discrepancies' && counts[key] > 0 ? 'report-count-attention' : ''} key={key}>
+      <div className={['open_discrepancies', 'overdue_receipts'].includes(key) && counts[key] > 0 ? 'report-count-attention' : ''} key={key}>
         <dt>{t(label)}</dt><dd>{number(counts[key])}</dd>
       </div>
     ))}
@@ -91,13 +93,15 @@ function ReceivingSites({ sites }) {
   return <section className="donations-panel report-panel" aria-labelledby="report-sites">
     <h2 id="report-sites">{t('Receiving sites')}</h2>
     {sites.length ? <ul className="report-items report-site-items">
-      {sites.map(({ id, site, unit, received, receipts, pending, unresolved }) => (
+      {sites.map(({ id, site, unit, received, receipts, pending, unresolved, overdue_receipts: overdue, late_receipts: late }) => (
         <li key={id + '-' + unit}>
           <h3>{site} <span>· {t(unitNames[unit])}</span></h3>
           <dl className="report-facts">
             <div><dt>{t('Received')}</dt><dd>{number(received)}</dd></div>
             <div><dt>{t('Recorded receipts')}</dt><dd>{number(receipts)}</dd></div>
             <div><dt>{t('Pending receipts')}</dt><dd>{number(pending)}</dd></div>
+            <div><dt>{t('Overdue receipts')}</dt><dd>{number(overdue)}</dd></div>
+            <div><dt>{t('Receipts recorded late')}</dt><dd>{number(late)}</dd></div>
             <div><dt>{t('Unresolved quantity')}</dt><dd>{number(unresolved)}</dd></div>
           </dl>
         </li>

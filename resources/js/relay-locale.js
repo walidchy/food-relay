@@ -229,6 +229,7 @@ const french = {
   'Confirm departures and track deliveries awaiting receipt.': 'Confirmez les départs et suivez les livraisons en attente de réception.',
   'Delivery stages': 'Étapes de livraison',
   'Overdue receipts': 'Réceptions en retard',
+  'Receipts recorded late': 'Réceptions confirmées après échéance',
   'Receipt overdue': 'Réception en retard',
   'Receipt deadline': 'Échéance de réception',
   'Receipt due {date}': 'Réception à confirmer avant le {date}',

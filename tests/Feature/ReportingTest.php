@@ -81,6 +81,31 @@ class ReportingTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_reports_distinguish_open_overdue_deliveries_and_late_receipts(): void
+    {
+        $clock = Carbon::parse('2026-12-15 12:00:00', 'UTC');
+        $this->travelTo($clock);
+        config(['relay.receipt_window_hours' => 2]);
+        $network = DB::table('networks')->insertGetId(['name' => 'Receipt network']);
+        $office = $this->organization($network, 'Coordination', 'coordinator');
+        $coordinator = User::factory()->create(['organization_id' => $office->id]);
+        $donor = $this->organization($network, 'Market', 'donor');
+        $receiver = $this->organization($network, 'Warehouse', 'receiver');
+        $donation = $this->donation($donor, ['product' => 'Vegetables', 'collected_quantity' => 20]);
+        $dispatched = ['quantity' => 4, 'dispatched_at' => $clock->copy()->subHours(2), 'dispatch_required' => true];
+        $this->delivery($donation, $receiver, ['receipt_due_at' => $clock] + $dispatched);
+        $this->delivery($donation, $receiver, ['receipt_due_at' => $clock->copy()->subHour(),
+            'received_at' => $clock, 'received_quantity' => 4] + $dispatched);
+        $this->delivery($donation, $receiver, ['received_at' => $clock, 'received_quantity' => 4] + $dispatched);
+        $this->delivery($donation, $receiver, ['receipt_due_at' => $clock->copy()->subHour(), 'cancelled_at' => $clock] + $dispatched);
+        $this->delivery($donation, $receiver, ['quantity' => 4]);
+
+        $this->actingAs($coordinator)->getJson('/api/donations/report?from=2026-12-12&to=2026-12-12')->assertOk()
+            ->assertJsonPath('counts.overdue_receipts', 1)->assertJsonPath('counts.late_receipts', 1)
+            ->assertJsonPath('sites.0.overdue_receipts', 1)->assertJsonPath('sites.0.late_receipts', 1)
+            ->assertJsonPath('sites.0.receipts', 2);
+    }
+
     private function organization(int $network, string $name, string $kind): Organization
     {
         return Organization::create(['network_id' => $network, 'name' => $name, 'kind' => $kind]);
