@@ -6,8 +6,8 @@ export default function useNotificationCount() {
   const request = useRef(null);
 
   const refresh = useCallback(async () => {
-    if (document.hidden) return;
     request.current?.abort();
+    if (document.hidden) return;
     const controller = new AbortController();
     request.current = controller;
     try {
@@ -19,11 +19,12 @@ export default function useNotificationCount() {
   }, []);
 
   useEffect(() => {
-    refresh();
+    const initial = window.setTimeout(refresh, 0);
     const timer = window.setInterval(refresh, 30000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       request.current?.abort();
+      window.clearTimeout(initial);
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };

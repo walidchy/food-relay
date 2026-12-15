@@ -44,10 +44,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: |
+          composer validate --strict --no-check-publish
           composer install --no-interaction --prefer-dist
           npm ci
           cp .env.example .env
           php artisan key:generate
+      - name: Lint frontend and browser tests
+        run: npm run lint
       - name: Build frontend
         run: npm run build
       - name: Test with SQLite

@@ -6,21 +6,21 @@ import { relayRequest, roleNames } from './relay-data';
 export default function InviteEntry({ token, signedIn, onLogout, onBack, onAccepted, brand }) {
   const { t } = useLocale();
   const [invitation, setInvitation] = useState(null);
-  const [error, setError] = useState('');
+  const [requestError, setError] = useState('');
   const [revision, revise] = useState(0);
   const [logoutError, setLogoutError] = useState('');
+  const validToken = /^[0-9a-f]{64}$/.test(token);
+  const error = validToken ? requestError : 'This invitation is no longer available.';
 
   useEffect(() => {
-    if (signedIn) return;
-    if (!/^[0-9a-f]{64}$/.test(token)) {
-      setError('This invitation is no longer available.');
-      return;
-    }
+    if (signedIn || !validToken) return;
     const controller = new AbortController();
-    relayRequest('/api/invitations/preview', { body: { token }, signal: controller.signal }).then(setInvitation)
+    relayRequest('/api/invitations/preview', { body: { token }, signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setInvitation(data);
+    })
       .catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [token, signedIn, revision]);
+  }, [token, signedIn, revision, validToken]);
 
   return <main className="invite-page">
     <header className="invite-heading">{brand}<LanguagePicker /></header>

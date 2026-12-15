@@ -1,0 +1,18 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["react"],
+    "env": { "browser": true },
+    "rules": {
+        "eslint/no-undef": "error",
+        "eslint/no-unused-vars": "error",
+        "react/jsx-no-undef": "error",
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error"
+    },
+    "overrides": [
+        {
+            "files": ["tests/Browser/**", "vite.config.js", "playwright.config.js"],
+            "env": { "node": true }
+        }
+    ]
+}

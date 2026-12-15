@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert, CircleCheck,
@@ -411,23 +411,29 @@ function App() {
   const [inviteToken, setInviteToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('invite'));
   const requestVersion = useRef(0);
   const hasWorkspace = useRef(false);
-  const refresh = async () => {
+  const refresh = useCallback(async (signal) => {
     const version = ++requestVersion.current;
-    const workspace = await relayRequest('/api/workspace?summary=1');
-    if (version === requestVersion.current) {
+    const workspace = await relayRequest('/api/workspace?summary=1', { signal });
+    if (version === requestVersion.current && !signal?.aborted) {
       hasWorkspace.current = true;
       setData(workspace);
     }
     return workspace;
-  };
-  const boot = async () => {
+  }, []);
+  const loadWorkspace = useCallback(async (signal) => {
+    try { await refresh(signal); } catch (failure) {
+      if (!signal?.aborted && failure.status !== 401) setError(failure.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [refresh]);
+  const boot = useCallback(() => {
     setLoading(true);
     setError('');
-    try { await refresh(); } catch (failure) {
-      if (failure.status !== 401) setError(failure.message);
-    } finally { setLoading(false); }
-  };
+    return loadWorkspace();
+  }, [loadWorkspace]);
   useEffect(() => {
+    const controller = new AbortController();
     const clearAccess = () => {
       requestVersion.current += 1;
       setData(null);
@@ -437,12 +443,14 @@ function App() {
     const recheckHistory = (event) => { if (event.persisted) boot(); };
     window.addEventListener('relay-access-changed', clearAccess);
     window.addEventListener('pageshow', recheckHistory);
-    boot();
+    const initial = window.setTimeout(() => loadWorkspace(controller.signal), 0);
     return () => {
+      window.clearTimeout(initial);
+      controller.abort();
       window.removeEventListener('relay-access-changed', clearAccess);
       window.removeEventListener('pageshow', recheckHistory);
     };
-  }, []);
+  }, [boot, loadWorkspace]);
 
   const dismissInvite = () => {
     const url = new URL(window.location.href);

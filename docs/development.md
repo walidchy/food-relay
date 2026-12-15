@@ -33,6 +33,7 @@ An operator can recover access with `php artisan relay:password member@example.o
 ## Run the tests
 
 ```sh
+npm run lint
 npm run build
 php artisan test
 ```
