@@ -20,6 +20,8 @@ Split a collection among the receiving sites and open **Dispatch** to confirm ea
 
 At dispatch, set how many hours the site has to confirm receipt. The default is 24 hours. **Overdue receipts** lists missed deadlines in order and includes the site contact and a receipt form. **Refresh queue** rechecks outstanding receipts. Receiving site members also see the deadline on their own deliveries.
 
+Use **Log receipt follow-up** to save what happened when you contacted the receiving site. Enter a number of hours to schedule the next check. **Follow-ups due** lists scheduled checks that have reached their time. Each new note replaces the previous check, and a note with an empty delay clears it. Coordinators can review earlier notes in the donation history. These notes and checks are internal to coordination. The original receipt deadline still applies.
+
 The workspace uses `Africa/Casablanca` for pickup scheduling by default. Set `FOOD_RELAY_PICKUP_TIMEZONE` to change it. Set `FOOD_RELAY_RECEIPT_WINDOW_HOURS` to a whole number from 1 to 720 to change the default receipt window. Earlier deliveries with a departure timestamp use the configured default.
 
 ## Account for shortages and remaining food

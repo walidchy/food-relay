@@ -71,8 +71,10 @@ class DonationController extends Controller
                         'quantity' => $details['quantity'] ?? null,
                         'previous_quantity' => $details['previous_quantity'] ?? null,
                         'outcome' => $event->action === 'unallocated_accounted' ? ($details['outcome'] ?? null) : null,
-                        'reason' => in_array($event->action, ['receipt_corrected', 'collection_corrected', 'unallocated_accounted'], true)
+                        'reason' => in_array($event->action, ['receipt_corrected', 'collection_corrected', 'unallocated_accounted', 'receipt_followed_up'], true)
                             ? ($details['note'] ?? null) : null,
+                        'receiver' => $event->action === 'receipt_followed_up' ? $details['receiver'] : null,
+                        'next_check_at' => $event->action === 'receipt_followed_up' ? $details['next_check_at'] : null,
                         'pickup' => $event->action === 'pickup_scheduled' ? ($details['plan'] ?? null) : null,
                         'created_at' => Carbon::parse($event->created_at)->toIso8601String(),
                     ];
@@ -354,6 +356,43 @@ class DonationController extends Controller
         return response()->json(['id' => $allocationId]);
     }
 
+    public function followUpReceipt(Request $request, int $id, int $allocationId): JsonResponse
+    {
+        $organization = $this->organization($request, ['coordinator']);
+        $data = $request->validate([
+            'request_id' => ['required', 'uuid'],
+            'note' => ['required', 'string', 'max:500'],
+            'check_in_hours' => ['nullable', 'integer', 'between:1,168'],
+        ]);
+        $data['request_id'] = strtolower($data['request_id']);
+        $data['check_in_hours'] = isset($data['check_in_hours']) ? (int) $data['check_in_hours'] : null;
+
+        DB::transaction(function () use ($request, $organization, $id, $allocationId, $data) {
+            $donation = $this->lockDonation($organization, $id);
+            $allocation = $donation->allocations()->findOrFail($allocationId);
+            $saved = DB::table('donation_events')->where('allocation_id', $allocationId)
+                ->where('action', 'receipt_followed_up')->where('details->request_id', $data['request_id'])->value('details');
+
+            if ($saved !== null) {
+                $previous = json_decode($saved, true, flags: JSON_THROW_ON_ERROR);
+                abort_unless($previous['note'] === $data['note'] && $previous['check_in_hours'] === $data['check_in_hours'],
+                    409, __('relay.follow_up_conflict'));
+
+                return;
+            }
+
+            abort_unless($allocation->dispatched_at !== null && $allocation->received_quantity === null
+                && $allocation->cancelled_at === null, 409, __('relay.follow_up_unavailable'));
+
+            $this->record($request, $donation, 'receipt_followed_up', $data + [
+                'receiver' => $allocation->receiver->name,
+                'next_check_at' => $data['check_in_hours'] === null ? null : now('UTC')->addHours($data['check_in_hours'])->toJSON(),
+            ], $allocation);
+        }, 3);
+
+        return response()->json(['id' => $allocationId]);
+    }
+
     public function cancelAllocation(Request $request, int $id, int $allocationId): JsonResponse
     {
         $organization = $this->organization($request, ['coordinator']);
@@ -626,7 +665,7 @@ class DonationController extends Controller
 
     private function dispatchQueue(Collection $donations, Carbon $clock): array
     {
-        return $donations->flatMap(fn (Donation $donation) => $donation->allocations
+        $deliveries = $donations->flatMap(fn (Donation $donation) => $donation->allocations
             ->whereNull('received_quantity')->whereNull('cancelled_at')
             ->map(fn (Allocation $item) => [
                 'id' => $item->id,
@@ -639,8 +678,31 @@ class DonationController extends Controller
                 'awaiting_dispatch' => $item->awaitingDispatch(),
                 'dispatched_at' => $item->dispatched_at,
             ] + $item->receiptSchedule($clock)))
-            ->sortBy(fn ($delivery) => $delivery['receipt_due_at']?->getTimestamp() ?? PHP_INT_MAX)
-            ->values()->all();
+            ->sortBy(fn ($delivery) => $delivery['receipt_due_at']?->getTimestamp() ?? PHP_INT_MAX)->values();
+        $inTransit = $deliveries->whereNotNull('dispatched_at')->pluck('id')->all();
+        $latestIds = DB::table('donation_events')->whereIntegerInRaw('allocation_id', $inTransit)
+            ->where('action', 'receipt_followed_up')->groupBy('allocation_id')->selectRaw('max(id)');
+        $followUps = DB::table('donation_events as events')->join('users', 'users.id', '=', 'events.user_id')
+            ->whereIn('events.id', $latestIds)->get(['events.allocation_id', 'events.details', 'events.created_at', 'users.name'])
+            ->keyBy('allocation_id');
+
+        return $deliveries->map(function ($delivery) use ($clock, $followUps) {
+            $followUp = $followUps->get($delivery['id']);
+            if ($followUp === null) {
+                return $delivery + ['follow_up' => null];
+            }
+
+            $details = json_decode($followUp->details, true, flags: JSON_THROW_ON_ERROR);
+            $nextCheck = $details['next_check_at'];
+
+            return $delivery + ['follow_up' => [
+                'note' => $details['note'],
+                'name' => $followUp->name,
+                'created_at' => Carbon::parse($followUp->created_at)->toIso8601String(),
+                'next_check_at' => $nextCheck,
+                'due' => $nextCheck !== null && Carbon::parse($nextCheck)->lte($clock),
+            ]];
+        })->all();
     }
 
     private function discrepancyQueue(Collection $donations): array

@@ -152,6 +152,17 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await button(coordinator, 'Awaiting receipt 1').click();
       await expect(coordinator).toHaveURL(/view=dispatch&status=in_transit/);
       await expect(delivery.getByText('Receipt deadline', { exact: true })).toBeVisible();
+      const followUp = await openForm(delivery, 'Log receipt follow-up');
+      await field(followUp, 'Follow-up note').fill('Kitchen asked us to check again this afternoon.');
+      await field(followUp, 'Check again in hours (optional)').fill('2');
+      await button(followUp, 'Save follow-up').click();
+      await expect(delivery.getByText('Kitchen asked us to check again this afternoon.', { exact: true })).toBeVisible();
+      await expect(delivery.getByText('Next receipt check', { exact: true })).toBeVisible();
+      await button(delivery, 'View donation').click();
+      await expect(dialog(coordinator).getByText('Receipt follow-up logged', { exact: true })).toBeVisible();
+      await button(dialog(coordinator), 'Close dialog').click();
+      await button(coordinator, 'Follow-ups due 0').click();
+      await expect(coordinator.getByText('No receipt follow-ups are due.', { exact: true })).toBeVisible();
       await button(coordinator, 'Overdue receipts 0').click();
       await expect(coordinator.getByText('No receipts are overdue.', { exact: true })).toBeVisible();
     });
@@ -159,6 +170,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
     await test.step('Record a receipt on mobile and correct the quantity', async () => {
       const detail = await openNotification(receiver, 'Departure confirmed');
       await expect(detail.getByText('Ring the loading-bay bell.', { exact: true })).toBeVisible();
+      await expect(detail.getByText('Kitchen asked us to check again this afternoon.', { exact: true })).toHaveCount(0);
       const receipt = await openForm(detail, 'Record receipt');
       await field(receipt, 'Received quantity').fill('40');
       await field(receipt, 'Receipt note (optional)').fill('Counted forty at the side door.');

@@ -28,6 +28,8 @@ return [
     'received_max' => 'Saisissez une quantité inférieure ou égale à :quantity :unit.',
     'already_dispatched' => 'Le départ a déjà été enregistré pour cette livraison.',
     'dispatch_unavailable' => 'Cette livraison ne peut pas être expédiée.',
+    'follow_up_unavailable' => 'Les relances sont possibles après le départ et avant la confirmation de réception.',
+    'follow_up_conflict' => 'Cette relance a déjà été enregistrée avec des informations différentes.',
     'already_cancelled' => 'Cette livraison a déjà été annulée avec une autre note.',
     'cancel_unavailable' => 'Seules les livraisons en attente d’expédition peuvent être annulées.',
     'dispatch_first' => 'Enregistrez l’expédition avant de confirmer la réception.',

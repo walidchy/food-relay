@@ -28,6 +28,8 @@ return [
     'received_max' => 'Enter a quantity up to :quantity :unit.',
     'already_dispatched' => 'Departure is already recorded for this delivery.',
     'dispatch_unavailable' => 'This delivery is unavailable for dispatch.',
+    'follow_up_unavailable' => 'Follow-ups are available while a dispatched delivery is awaiting receipt.',
+    'follow_up_conflict' => 'This follow-up was already saved with different details.',
     'already_cancelled' => 'This delivery has already been canceled with a different note.',
     'cancel_unavailable' => 'Only deliveries awaiting dispatch can be canceled.',
     'dispatch_first' => 'Record dispatch before confirming the receipt.',

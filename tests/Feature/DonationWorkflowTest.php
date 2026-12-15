@@ -151,6 +151,56 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('dispatches.0.receipt_overdue', true);
     }
 
+    public function test_coordinators_can_log_and_schedule_private_receipt_follow_ups(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00', 'UTC'));
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $this->actingAs($this->coordinator)->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $allocation = $this->postJson($path.'/allocations', $this->allocation($this->firstSite, 40))->assertCreated()->json('id');
+        $delivery = $path."/allocations/{$allocation}";
+        $followUps = $delivery.'/follow-ups';
+        $first = ['request_id' => (string) Str::uuid(), 'note' => 'Spoke to the receiving team.', 'check_in_hours' => 2];
+
+        $this->postJson($followUps, $first)->assertConflict();
+        $this->postJson($delivery.'/dispatch', ['receipt_hours' => 8])->assertOk();
+        $deadline = now()->addHours(8)->toJSON();
+        $this->postJson($followUps, ['check_in_hours' => 169] + $first)->assertUnprocessable()->assertJsonValidationErrors('check_in_hours');
+        $this->postJson($followUps, ['note' => '  '] + $first)->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->actingAs($this->firstSite)->postJson($followUps, $first)->assertForbidden();
+        $network = DB::table('networks')->insertGetId(['name' => 'Other network']);
+        $otherCoordinator = $this->member($network, 'Other coordination', 'coordinator');
+        $this->actingAs($otherCoordinator)->postJson($followUps, $first)->assertNotFound();
+
+        $nextCheck = now()->addHours(2);
+        $this->actingAs($this->coordinator)->postJson($followUps, $first)->assertOk();
+        $this->postJson($followUps, $first)->assertOk();
+        $this->postJson($followUps, ['note' => 'A conflicting retry.'] + $first)->assertConflict();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('dispatches.0.follow_up.note', $first['note'])
+            ->assertJsonPath('dispatches.0.follow_up.name', $this->coordinator->name)
+            ->assertJsonPath('dispatches.0.follow_up.next_check_at', $nextCheck->toJSON())
+            ->assertJsonPath('dispatches.0.follow_up.due', false);
+
+        $this->travelTo($nextCheck);
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('dispatches.0.follow_up.due', true)
+            ->assertJsonPath('dispatches.0.receipt_due_at', $deadline)->assertJsonPath('dispatches.0.receipt_overdue', false);
+        $second = ['request_id' => (string) Str::uuid(), 'note' => 'The site will submit its receipt shortly.'];
+        $this->postJson($followUps, $second)->assertOk();
+        $this->getJson('/api/workspace')->assertOk()->assertJsonPath('dispatches.0.follow_up.note', $second['note'])
+            ->assertJsonPath('dispatches.0.follow_up.next_check_at', null)->assertJsonPath('dispatches.0.follow_up.due', false);
+        $this->getJson($path)->assertOk()->assertJsonPath('events.0.action', 'receipt_followed_up')
+            ->assertJsonPath('events.0.receiver', 'First site')->assertJsonPath('events.0.reason', $second['note'])
+            ->assertJsonPath('events.1.reason', $first['note'])->assertJsonPath('events.1.next_check_at', $nextCheck->toJSON());
+        $this->actingAs($this->firstSite)->getJson($path)->assertOk()->assertJsonCount(0, 'events')->assertDontSee($first['note']);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonMissing(['action' => 'receipt_followed_up']);
+        $this->postJson($delivery.'/receive', ['quantity' => 40])->assertOk();
+
+        $this->actingAs($this->coordinator)->getJson('/api/workspace')->assertOk()->assertJsonCount(0, 'dispatches');
+        $this->postJson($followUps, $first)->assertOk();
+        $this->postJson($followUps, ['request_id' => (string) Str::uuid()] + $first)->assertConflict();
+        $this->assertSame(2, DB::table('donation_events')->where('action', 'receipt_followed_up')->count());
+    }
+
     public function test_discrepancy_queue_tracks_partial_resolutions_and_keeps_each_outcome(): void
     {
         $id = $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement())->assertCreated()->json('id');

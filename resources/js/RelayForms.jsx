@@ -123,6 +123,17 @@ export function ReceiptControl({ path, quantity, onSaved }) {
   </details>;
 }
 
+export function ReceiptFollowUpControl({ path, onSaved }) {
+  const { t } = useLocale();
+  return <details className="dispatch-action">
+    <summary>{t('Log receipt follow-up')}</summary>
+    <ActionForm path={path + '/follow-ups'} text="Save follow-up" onSaved={onSaved} idempotent>
+      <Field label="Follow-up note"><textarea name="note" rows={2} maxLength={500} required /></Field>
+      <Field label="Check again in hours (optional)"><input name="check_in_hours" type="number" min={1} max={168} /></Field>
+    </ActionForm>
+  </details>;
+}
+
 export function ResolveDiscrepancy({ path, remaining, onSaved }) {
   const { t } = useLocale();
   return <details className="dispatch-action">
@@ -342,7 +353,11 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
             {event.previous_quantity != null && <p>{t('Changed from {before} to {after}.', {
               before: qty(event.previous_quantity, d.unit), after: qty(event.quantity, d.unit),
             })}</p>}
+            {event.receiver && <p>{event.receiver}</p>}
             {event.reason && <p className="event-reason">{event.reason}</p>}
+            {event.next_check_at && <p>{t('Next receipt check')} · <time dateTime={event.next_check_at}>
+              {displayDate(event.next_check_at, true)}
+            </time></p>}
             <p>{event.name} <span aria-hidden="true">·</span> {displayDate(event.created_at, true)}</p></div>
         </li>)}</ol>
       </section>}

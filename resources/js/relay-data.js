@@ -19,6 +19,7 @@ export const actions = {
   unallocated_accounted: 'Unallocated food accounted for',
   allocated: 'Delivery allocated',
   dispatched: 'Departure confirmed',
+  receipt_followed_up: 'Receipt follow-up logged',
   cancelled: 'Delivery canceled',
   donation_cancelled: 'Donation canceled',
   received: 'Receipt recorded',
