@@ -477,10 +477,14 @@ function App() {
   const [notice, setNotice] = useState('');
   const [inviteToken, setInviteToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('invite'));
   const requestVersion = useRef(0);
+  const hasWorkspace = useRef(false);
   const refresh = async () => {
     const version = ++requestVersion.current;
     const workspace = await relayRequest('/api/workspace');
-    if (version === requestVersion.current) setData(workspace);
+    if (version === requestVersion.current) {
+      hasWorkspace.current = true;
+      setData(workspace);
+    }
     return workspace;
   };
   const boot = async () => {
@@ -490,15 +494,21 @@ function App() {
       if (failure.status !== 401) setError(failure.message);
     } finally { setLoading(false); }
   };
-  useEffect(() => { boot(); }, []);
   useEffect(() => {
     const clearAccess = () => {
       requestVersion.current += 1;
       setData(null);
-      setNotice('Workspace access changed. Sign in again.');
+      if (hasWorkspace.current) setNotice('Workspace access changed. Sign in again.');
+      hasWorkspace.current = false;
     };
+    const recheckHistory = (event) => { if (event.persisted) boot(); };
     window.addEventListener('relay-access-changed', clearAccess);
-    return () => window.removeEventListener('relay-access-changed', clearAccess);
+    window.addEventListener('pageshow', recheckHistory);
+    boot();
+    return () => {
+      window.removeEventListener('relay-access-changed', clearAccess);
+      window.removeEventListener('pageshow', recheckHistory);
+    };
   }, []);
 
   const dismissInvite = () => {
@@ -510,6 +520,7 @@ function App() {
   const logout = async () => {
     await relayRequest('/logout', { body: {} });
     requestVersion.current += 1;
+    hasWorkspace.current = false;
     setData(null);
     setNotice('');
   };
@@ -535,7 +546,7 @@ function App() {
   if (inviteToken !== null) return <InviteEntry brand={<Brand />} token={inviteToken} signedIn={Boolean(data)}
     onLogout={logout} onBack={dismissInvite} onAccepted={async () => { dismissInvite(); await boot(); }} />;
   if (!data) return <Login onLoggedIn={signedIn} notice={notice} />;
-  return <Workspace data={data} refresh={refresh} onLogout={logout} />;
+  return <Workspace key={data.user.email} data={data} refresh={refresh} onLogout={logout} />;
 }
 
 createRoot(app).render(<RelayLocale><App /></RelayLocale>);

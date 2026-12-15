@@ -5,6 +5,7 @@ return [
     'missing_page_description' => 'Vérifiez l’adresse ou revenez à votre espace de travail.',
     'back_to_workspace' => 'Retour à l’espace de travail',
     'opening_workspace' => 'Ouverture de l’espace de travail…',
+    'refresh_form' => 'La session a changé. Vérifiez le formulaire et renvoyez-le.',
     'javascript_required' => 'Activez JavaScript pour ouvrir votre espace de travail.',
     'donation_edit_unavailable' => 'Les détails du don peuvent être modifiés avant la collecte ou l’annulation.',
     'donation_details_changed' => 'Ce don a été modifié. Rouvrez sa fiche et vérifiez les dernières informations avant de le modifier.',

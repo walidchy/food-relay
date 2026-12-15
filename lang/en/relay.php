@@ -5,6 +5,7 @@ return [
     'missing_page_description' => 'Check the address or return to your workspace.',
     'back_to_workspace' => 'Back to workspace',
     'opening_workspace' => 'Opening workspace…',
+    'refresh_form' => 'The session changed. Review the form and submit it again.',
     'javascript_required' => 'Enable JavaScript to open your workspace.',
     'donation_edit_unavailable' => 'Donation details can be edited before collection or cancellation.',
     'donation_details_changed' => 'Someone updated this donation. Reopen its details and review the latest information before editing.',

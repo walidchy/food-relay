@@ -9,7 +9,7 @@ use App\Http\Controllers\TeamController;
 use App\Http\Middleware\RequireCurrentAccess;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'relay')->name('login');
+Route::get('/', fn () => response()->view('relay')->header('Cache-Control', 'private, no-store'))->name('login');
 Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:8,1');
 Route::post('/api/invitations/preview', [InvitationController::class, 'preview'])->middleware('throttle:20,1');
 Route::post('/api/invitations/accept', [InvitationController::class, 'accept'])->middleware('throttle:20,1');

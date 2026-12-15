@@ -125,6 +125,10 @@ jobs:
           docker compose exec -T app cat /data/caddy/pki/authorities/local/root.crt > "$ca"
           test "$(curl -sS -o /dev/null -w '%{redirect_url}' http://localhost/)" = 'https://localhost/'
           curl --fail --silent --show-error --cacert "$ca" https://localhost/up --output /dev/null
+          curl --fail --silent --show-error --cacert "$ca" --dump-header "$RUNNER_TEMP/relay-headers" https://localhost/ --output /dev/null
+          grep -Eiq '^cache-control: .*no-store' "$RUNNER_TEMP/relay-headers"
+          grep -Eiq '^content-security-policy: .*frame-ancestors' "$RUNNER_TEMP/relay-headers"
+          grep -Eiq '^x-frame-options: DENY' "$RUNNER_TEMP/relay-headers"
           privileged=$(docker compose exec -T db sh -euc 'PGPASSWORD="$RELAY_APP_PASSWORD" psql -XAt -h 127.0.0.1 -U food_relay_app -d "$POSTGRES_DB" -c "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"')
           test "$privileged" = f
           printf '%s\n' 'BrowserFixturePassword2026!' | docker compose exec -T app php artisan relay:member coordinator@example.test --name='Browser Coordinator' --network='Browser Network' --organization='Browser Coordination'

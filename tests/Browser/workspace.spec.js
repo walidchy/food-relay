@@ -262,6 +262,27 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(receiver.getByRole('heading', { name: 'Vue d’ensemble des dons' })).toBeVisible();
       await expect(nav(receiver, 'Équipe')).toHaveCount(0);
     });
+
+    await test.step('Return to sign-in when a session expires during an edit', async () => {
+      await nav(coordinator, 'Donations').click();
+      await button(coordinator, 'New donation').click();
+      const form = dialog(coordinator);
+      await field(form, 'Donor').selectOption({ label: 'Browser Market' });
+      await field(form, 'Product').fill('Unsaved fixture donation');
+      await field(form, 'Offered quantity').fill('2');
+      await field(form, 'Pickup date').fill(date);
+      await field(form, 'Pickup address').fill('Fictional address');
+      await coordinator.context().clearCookies();
+      await button(form, 'Announce donation').click();
+      await expect(coordinator.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
+      await expect(coordinator.getByText('Workspace access changed. Sign in again.', { exact: true })).toBeVisible();
+      await field(coordinator, 'Email').fill('COORDINATOR@EXAMPLE.TEST');
+      await field(coordinator, 'Password').fill(password);
+      await button(coordinator, 'Sign in').click();
+      await expect(coordinator.getByRole('heading', { name: 'Donations', exact: true })).toBeVisible();
+      await field(coordinator, 'Filter by status').selectOption('');
+      await expect(coordinator.getByText('Unsaved fixture donation', { exact: true })).toHaveCount(0);
+    });
   } finally {
     await Promise.all([donor.close(), receiver.close(), previousSession.close()]);
   }

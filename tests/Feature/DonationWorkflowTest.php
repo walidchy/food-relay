@@ -532,11 +532,13 @@ class DonationWorkflowTest extends TestCase
     {
         $this->postJson('/login', ['email' => $this->coordinator->email, 'password' => 'wrong password'])
             ->assertUnprocessable();
-        $this->postJson('/login', ['email' => $this->coordinator->email, 'password' => 'password'])
+        $login = $this->postJson('/login', ['email' => Str::upper($this->coordinator->email), 'password' => 'password'])
             ->assertOk()->assertJsonStructure(['csrf']);
+        $this->assertStringContainsString('no-store', $login->headers->get('Cache-Control'));
         $this->getJson('/api/workspace')->assertOk()->assertJsonPath('user.role', 'coordinator');
         $this->postJson('/logout')->assertOk()->assertJsonStructure(['csrf']);
-        $this->getJson('/api/workspace')->assertUnauthorized();
+        $expired = $this->get('/api/workspace')->assertUnauthorized()->assertJsonStructure(['message', 'csrf']);
+        $this->assertStringContainsString('no-store', $expired->headers->get('Cache-Control'));
     }
 
     public function test_api_validation_uses_the_requested_language(): void

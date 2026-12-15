@@ -57,11 +57,11 @@ export async function relayRequest(path, { body, signal, method = body === undef
   const data = await response.json().catch(() => ({}));
   if (data.csrf) csrf = data.csrf;
   if (!response.ok) {
-    if (response.status === 401 && data.csrf) {
+    if (response.status === 401) {
       window.dispatchEvent(new Event('relay-access-changed'));
     }
     const validation = response.status === 422 ? Object.values(data.errors ?? {}).flat()[0] : null;
-    const conflict = response.status === 409 ? data.message : null;
+    const conflict = [409, 419].includes(response.status) ? data.message : null;
     const message = validation || conflict || requestErrors[response.status] || 'The request could not be completed.';
     throw Object.assign(new Error(message), { status: response.status });
   }
