@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert,
+  ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert, CircleCheck,
   ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Search, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, donationReference, relayRequest, roleNames, searchText, statuses } from './relay-data';
