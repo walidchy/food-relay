@@ -52,6 +52,7 @@ All demo records are fictional. Use the password set in [the demo setup](../READ
 | --- | --- |
 | **Seasonal vegetables** | Sign in as `coordinator@example.test`. In **Discrepancies**, record one crate as **Returned** and the other as **Damaged**. The history shows 38 crates received and two crates accounted for. |
 | **Apples** | Schedule a date and time window from **Pickups** as the coordinator. Sign in as `donor@example.test` to view the schedule. |
+| **Baguettes** | Open **Follow-ups due** on the overview. Read the last note and schedule a new check. Sign in as `receiver@example.test` to record receipt. |
 | **Carrots** | As the coordinator, allocate 10 kg to Centre Al Amal if no delivery exists, then confirm departure in **Dispatch**. Sign in as `receiver-two@example.test` to record receipt. |
 
 The demo also includes `receiver@example.test` for Maison Solidaire.

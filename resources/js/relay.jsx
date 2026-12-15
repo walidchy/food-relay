@@ -401,13 +401,14 @@ function Workspace({ data, refresh, onLogout }) {
       <WorkspaceNav user={user} network={network} view={view} navigate={navigate} onLogout={signOut} />
       <main className="workspace-content" id="workspace-main">
         <div className="content-bar">
-          <span>{user.organization}</span>
-          <div className="content-tools">
+          <div className="workspace-identity"><span>{user.organization}</span>
             {demo && <span className="demo-indicator">{t('Fictional demo data')}</span>}
+          </div>
+          <div className="content-tools">
             <button type="button" className="button secondary notification-trigger"
               aria-label={t('Notifications')} aria-current={view === 'inbox' ? 'page' : undefined}
               aria-describedby={unread > 0 ? 'workspace-unread' : undefined} onClick={() => navigate('inbox')}>
-              <Bell size={17} aria-hidden="true" /><span>{t('Notifications')}</span>
+              <Bell size={17} aria-hidden="true" /><span className="notification-label">{t('Notifications')}</span>
               {unread > 0 && <>
                 <span className="notification-badge" aria-hidden="true">{unread > 99 ? '99+' : number(unread)}</span>
                 <span id="workspace-unread" className="sr-only">{t('{count} unread', { count: number(unread) })}</span>

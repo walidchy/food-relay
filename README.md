@@ -2,11 +2,11 @@
 
 [![Food Relay CI](https://github.com/walidchy/food-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/walidchy/food-relay/actions/workflows/ci.yml)
 
-Food Relay helps local food rescue organizations track donations from pickup to confirmed receipt. Coordinators plan collections, split donations among receiving sites and follow up on missing receipts. Donors and sites have their own views in English or French.
+Food Relay helps local food rescue organizations track donations from pickup to confirmed receipt. The coordinator dashboard shows today’s pickups, overdue receipts, scheduled follow-ups and open discrepancies. Donors and receiving sites have their own views in English or French.
 
 [Run the demo](#run-the-demo) · [Install on your server](deploy/README.md) · [Read the workspace guide](docs/workspace.md)
 
-![Food Relay coordinator dashboard showing donation totals and recent donations from the fictional demo](docs/images/workspace.jpg)
+![Food Relay coordinator dashboard showing donation totals, urgent work, today’s pickups and recent donations from the fictional demo](docs/images/workspace.jpg)
 
 ## Run the demo
 

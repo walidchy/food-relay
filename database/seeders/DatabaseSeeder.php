@@ -61,15 +61,18 @@ class DatabaseSeeder extends Seeder
                 'request_id' => Str::uuid()->toString(), 'receiver_id' => $secondSite->id,
                 'quantity' => 10, 'dispatch_required' => true,
             ]);
-            $transit = $createDonation($secondDonor, 'Baguettes', 'boxes', 14, 0, 14);
-            $transit->allocations()->create([
+            $transit = $createDonation($secondDonor, 'Baguettes', 'boxes', 14, -1, 14);
+            $transit->update(['collected_at' => now()->subHours(27)]);
+            $overdue = $transit->allocations()->create([
                 'request_id' => Str::uuid()->toString(), 'receiver_id' => $firstSite->id,
-                'quantity' => 14, 'dispatch_required' => true, 'dispatched_at' => now()->subMinutes(20),
+                'quantity' => 14, 'dispatch_required' => true, 'dispatched_at' => now()->subHours(26),
+                'receipt_due_at' => now()->subHours(2),
             ]);
             $example = $createDonation($donor, 'Seasonal vegetables', 'crates', 40, 0, 40);
             $planned = $createDonation($donor, 'Apples', 'crates', 16, 1);
+            $today = $createDonation($donor, 'Fresh oranges', 'crates', 8, 0);
 
-            foreach ([$closed, $ready, $transit, $example, $planned] as $donation) {
+            foreach ([$closed, $ready, $transit, $example, $planned, $today] as $donation) {
                 $this->event($donation, $donation->donor_id === $donor->id ? $seller : $owner, 'announced', $donation->offered_quantity);
                 if ($donation->collected_quantity) {
                     $this->event($donation, $owner, 'collected', $donation->collected_quantity);
@@ -84,6 +87,15 @@ class DatabaseSeeder extends Seeder
                     }
                 }
             }
+
+            DB::table('donation_events')->insert([
+                'donation_id' => $transit->id, 'user_id' => $owner->id, 'allocation_id' => $overdue->id,
+                'action' => 'receipt_followed_up', 'created_at' => now()->subHours(3),
+                'details' => json_encode([
+                    'request_id' => Str::uuid()->toString(), 'note' => 'The site asked us to call back after the afternoon handoff.',
+                    'check_in_hours' => 2, 'receiver' => $firstSite->name, 'next_check_at' => now('UTC')->subHour()->toJSON(),
+                ], JSON_THROW_ON_ERROR),
+            ]);
 
             foreach ([[$firstSite, $receiverOne, 25, 25], [$secondSite, $receiverTwo, 15, 13]] as [$site, $receiver, $allocated, $received]) {
                 $allocation = $example->allocations()->create([
