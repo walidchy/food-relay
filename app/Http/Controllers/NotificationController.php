@@ -82,10 +82,10 @@ class NotificationController extends Controller
 
         return match ($organization->kind) {
             'coordinator' => $events->whereIn('events.action', [
-                'announced', 'pickup_scheduled', 'donation_cancelled', 'received', 'receipt_corrected',
+                'announced', 'donation_edited', 'pickup_scheduled', 'donation_cancelled', 'received', 'receipt_corrected',
                 'collection_corrected', 'unallocated_accounted', 'resolution_recorded', 'resolved',
             ]),
-            'donor' => $events->whereIn('events.action', ['pickup_scheduled', 'collected', 'collection_corrected', 'unallocated_accounted', 'donation_cancelled']),
+            'donor' => $events->whereIn('events.action', ['donation_edited', 'pickup_scheduled', 'collected', 'collection_corrected', 'unallocated_accounted', 'donation_cancelled']),
             'receiver' => $events->whereIn('events.action', ['allocated', 'dispatched', 'receipt_corrected', 'resolution_recorded', 'resolved'])
                 ->where('allocations.receiver_id', $organization->id)->whereNull('allocations.cancelled_at'),
             default => $events->whereRaw('1 = 0'),

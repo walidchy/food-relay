@@ -456,11 +456,12 @@ function Workspace({ data, refresh, onLogout }) {
           {detailError && <div className="error-note" role="alert">{t(detailError)}
             <button type="button" className="button secondary" onClick={() => { setDetailError(''); reviseDetail((value) => value + 1); }}>{t('Try again')}</button>
           </div>}
-          {detail ? <>
-            <CopyDonationLink key={detail.id} id={detail.id} />
-            <DonationDetails donation={detail} role={user.role} partners={partners}
-              pickupToday={pickupToday} pickupTimezone={pickupTimezone} receiptWindowHours={receiptWindowHours} onSaved={reload} />
-          </> : !detailError && <p role="status">{t('Loading donation…')}</p>}
+          {detail ? <DonationDetails donation={detail} role={user.role} partners={partners}
+            toolbar={<CopyDonationLink key={detail.id} id={detail.id} />} pickupToday={pickupToday}
+            pickupTimezone={pickupTimezone} receiptWindowHours={receiptWindowHours} onSaved={reload} />
+            : !detailError && <div className="detail-loading" role="status">
+              <p>{t('Loading donation…')}</p><div className="relay-state-progress" aria-hidden="true" />
+            </div>}
         </div>
       </RelayDialog>}
     </div>

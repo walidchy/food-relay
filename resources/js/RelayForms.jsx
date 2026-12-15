@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, Check, Clock3, X } from 'lucide-react';
-import { actions, pickupWindow, relayRequest, resolutions } from './relay-data';
+import { ArrowRight, Check, Clock3, MapPin, Package, Pencil, X } from 'lucide-react';
+import { actions, donationReference, pickupWindow, relayRequest, resolutions, statuses } from './relay-data';
 import { useLocale } from './RelayLocale';
 import PartnerContact from './PartnerContact';
 
@@ -33,7 +33,7 @@ export function Field({ label, children }) {
   return <label className="field"><span id={id}>{t(label)}</span>{React.cloneElement(children, { 'aria-labelledby': id })}</label>;
 }
 
-export function ActionForm({ children, path, text, onSaved, idempotent = false, className = '' }) {
+export function ActionForm({ children, path, text, onSaved, method, idempotent = false, className = '' }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +55,7 @@ export function ActionForm({ children, path, text, onSaved, idempotent = false, 
         }
         values.request_id = id.current;
       }
-      const result = await relayRequest(path, { body: values });
+      const result = await relayRequest(path, { body: values, method });
       id.current = null;
       lastPayload.current = null;
       form.reset();
@@ -75,6 +75,24 @@ export function ActionForm({ children, path, text, onSaved, idempotent = false, 
   );
 }
 
+const donationFieldLabels = { product: 'Product', unit: 'Unit', offered_quantity: 'Offered quantity', pickup_date: 'Pickup date', pickup_address: 'Pickup address' };
+
+function DonationFields({ donation }) {
+  const { t } = useLocale();
+  return <>
+    <Field label="Product"><input name="product" defaultValue={donation?.product} required maxLength={120} placeholder={t('e.g. Seasonal vegetables')} /></Field>
+    <div className="form-pair">
+      <Field label="Offered quantity"><input name="offered_quantity" defaultValue={donation?.offered_quantity} type="number" min={1} max={1000000} required /></Field>
+      <Field label="Unit"><select name="unit" defaultValue={donation?.unit ?? 'crates'}>
+        <option value="crates">{t('Crates')}</option><option value="kg">{t('Kilograms')}</option>
+        <option value="boxes">{t('Boxes')}</option><option value="items">{t('Items')}</option>
+      </select></Field>
+    </div>
+    <Field label="Pickup date"><input name="pickup_date" defaultValue={donation?.requested_pickup_date} type="date" required /></Field>
+    <Field label="Pickup address"><input name="pickup_address" defaultValue={donation?.pickup_address} required maxLength={255} /></Field>
+  </>;
+}
+
 export function NewDonation({ partners, coordinator, onSaved }) {
   const { t } = useLocale();
   const donors = partners.filter((partner) => partner.kind === 'donor');
@@ -85,16 +103,7 @@ export function NewDonation({ partners, coordinator, onSaved }) {
           {donors.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
         </select>
       </Field>}
-      <Field label="Product"><input name="product" required maxLength={120} placeholder={t('e.g. Seasonal vegetables')} /></Field>
-      <div className="form-pair">
-        <Field label="Offered quantity"><input name="offered_quantity" type="number" min={1} max={1000000} required /></Field>
-        <Field label="Unit"><select name="unit" defaultValue="crates">
-          <option value="crates">{t('Crates')}</option><option value="kg">{t('Kilograms')}</option>
-          <option value="boxes">{t('Boxes')}</option><option value="items">{t('Items')}</option>
-        </select></Field>
-      </div>
-      <Field label="Pickup date"><input name="pickup_date" type="date" required /></Field>
-      <Field label="Pickup address"><input name="pickup_address" required maxLength={255} /></Field>
+      <DonationFields />
     </ActionForm>
   );
 }
@@ -284,20 +293,37 @@ function PickupDetails({ donation, canSchedule, today, timezone, onSaved }) {
   </div>;
 }
 
-export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, receiptWindowHours, onSaved }) {
+export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, receiptWindowHours, toolbar, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const d = donation;
   const path = '/api/donations/' + d.id;
   const coordinator = role === 'coordinator';
+  const canEdit = role !== 'receiver' && d.collected_quantity == null && !d.cancelled_at;
   const receivers = partners.filter((partner) => partner.kind === 'receiver');
   return (
     <div className="donation-detail">
-      <p className="detail-subtitle">{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
-      {d.pickup_address && <p className="pickup-address">{d.pickup_address}</p>}
+      <div className="detail-overview">
+        <div className="detail-identity"><span className="overview-row-icon mint"><Package size={19} aria-hidden="true" /></span>
+          <div><strong>{donationReference(d.id)}</strong>
+            <p>{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
+          </div>
+        </div>
+        <span className={'status status-' + d.status}>{t(statuses[d.status])}</span>
+        {d.pickup_address && <p className="pickup-address"><MapPin size={16} aria-hidden="true" />{d.pickup_address}</p>}
+        {toolbar}
+      </div>
       <PartnerContact contact={d.donor_contact} showAddress={false} />
       {d.cancelled_at && <p className="cancellation-notice">{t('Donation canceled')} · {d.cancellation_note}</p>}
       {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null && !d.cancelled_at}
         today={pickupToday} timezone={pickupTimezone} onSaved={onSaved} />}
+      {canEdit && <details className="detail-section dispatch-action">
+        <summary><Pencil size={16} aria-hidden="true" /> {t('Edit donation details')}</summary>
+        <ActionForm key={d.details_version} path={path} method="PATCH" text="Save donation details" onSaved={onSaved}>
+          <input name="version" type="hidden" value={d.details_version} readOnly />
+          {d.pickup.confirmed && <p className="delivery-note">{t('Changing the pickup date or address requires a new confirmation.')}</p>}
+          <DonationFields donation={d} />
+        </ActionForm>
+      </details>}
       <dl className="quantity-grid">
         {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
         {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
@@ -329,7 +355,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
           <UnallocatedFood path={path} donation={d} onSaved={onSaved} />
         </section>
       )}
-      {role !== 'receiver' && d.collected_quantity == null && !d.cancelled_at && <details className="detail-section dispatch-action">
+      {canEdit && <details className="detail-section dispatch-action">
         <summary>{t('Cancel donation')}</summary>
         <p className="delivery-note">{t('Canceling removes this donation from the pickup agenda.')}</p>
         <ActionForm path={path + '/cancel'} text="Cancel donation" onSaved={onSaved}>
@@ -354,6 +380,8 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
               before: qty(event.previous_quantity, d.unit), after: qty(event.quantity, d.unit),
             })}</p>}
             {event.receiver && <p>{event.receiver}</p>}
+            {event.edited_fields && <p>{t('Updated {fields}', { fields: event.edited_fields.map((field) => t(donationFieldLabels[field])).join(', ') })}</p>}
+            {event.pickup_reset && <p>{t('The pickup schedule needs a new confirmation.')}</p>}
             {event.reason && <p className="event-reason">{event.reason}</p>}
             {event.next_check_at && <p>{t('Next receipt check')} · <time dateTime={event.next_check_at}>
               {displayDate(event.next_check_at, true)}

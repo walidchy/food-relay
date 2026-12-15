@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/donations/export', [ReportController::class, 'export']);
         Route::post('/donations', [DonationController::class, 'store']);
         Route::get('/donations/{id}', [DonationController::class, 'show'])->whereNumber('id');
+        Route::patch('/donations/{id}', [DonationController::class, 'update'])->whereNumber('id');
         Route::post('/donations/{id}/pickup', [DonationController::class, 'schedulePickup'])->whereNumber('id');
         Route::post('/donations/{id}/collect', [DonationController::class, 'collect'])->whereNumber('id');
         Route::post('/donations/{id}/collect/correct', [DonationController::class, 'correctCollection'])->whereNumber('id');

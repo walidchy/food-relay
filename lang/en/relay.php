@@ -6,6 +6,8 @@ return [
     'back_to_workspace' => 'Back to workspace',
     'opening_workspace' => 'Opening workspace…',
     'javascript_required' => 'Enable JavaScript to open your workspace.',
+    'donation_edit_unavailable' => 'Donation details can be edited before collection or cancellation.',
+    'donation_details_changed' => 'Someone updated this donation. Reopen its details and review the latest information before editing.',
     'invalid_credentials' => 'The email or password is incorrect.',
     'session_access_changed' => 'Workspace access changed. Sign in again.',
     'partner_name_taken' => 'An organization with this name already has a different role.',

@@ -97,6 +97,36 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
     }
 
+    public function test_pre_collection_edits_keep_the_original_announcement_and_protect_the_pickup_plan(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00', 'UTC'));
+        $announcement = $this->announcement(['pickup_date' => '2026-12-16']);
+        $id = $this->actingAs($this->donor)->postJson('/api/donations', $announcement)->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+        $edit = ['product' => 'Winter vegetables', 'version' => 0] + $announcement;
+        $this->actingAs($this->firstSite)->patchJson($path, $edit)->assertForbidden();
+        $this->actingAs($this->coordinator)->postJson($path.'/pickup', [
+            'date' => '2026-12-16', 'starts_at' => '09:00', 'ends_at' => '10:30', 'version' => 0,
+        ])->assertOk();
+        $this->actingAs($this->donor)->patchJson($path, $edit)->assertOk();
+        $this->patchJson($path, $edit)->assertOk();
+        $this->patchJson($path, ['offered_quantity' => 42] + $edit)->assertConflict();
+        $this->getJson($path)->assertOk()->assertJsonPath('product', 'Winter vegetables')
+            ->assertJsonPath('pickup.confirmed', true)->assertJsonPath('pickup.version', 1)->assertJsonPath('details_version', 1);
+
+        $edit = ['pickup_address' => 'North loading gate', 'version' => 1] + $edit;
+        $this->patchJson($path, $edit)->assertOk();
+        $this->postJson('/api/donations', $announcement)->assertOk()->assertJsonPath('id', $id);
+        $this->postJson('/api/donations', ['product' => $edit['product']] + $announcement)->assertConflict();
+        $this->actingAs($this->coordinator)->getJson($path)->assertOk()->assertJsonPath('pickup.confirmed', false)
+            ->assertJsonPath('pickup.version', 2)->assertJsonPath('pickup_address', 'North loading gate')
+            ->assertJsonPath('events.0.edited_fields', ['pickup_address'])->assertJsonPath('events.0.pickup_reset', true);
+        $this->getJson('/api/notifications')->assertOk()->assertJsonPath('notifications.0.action', 'donation_edited');
+        $this->postJson($path.'/pickup', ['date' => '2026-12-16', 'version' => 1])->assertConflict();
+        $this->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $this->patchJson($path, ['unit' => 'kg', 'version' => 2] + $edit)->assertConflict();
+    }
+
     public function test_dispatch_deadlines_prioritize_overdue_receipts_until_the_site_confirms(): void
     {
         $departure = Carbon::parse('2026-12-14 10:00', 'UTC');

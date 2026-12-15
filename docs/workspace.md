@@ -2,6 +2,8 @@
 
 Food Relay tracks one product and one unit per donation. A donation closes when all collected units have an outcome and every assigned delivery has a receipt.
 
+The coordinator overview links to outstanding collections, dispatches and receipts. **Needs attention** highlights overdue work and discrepancies. **Today’s pickups** links directly to each donation and the filtered pickup planner.
+
 | Role | What members can do |
 | --- | --- |
 | Coordinator | Manage partners and members, plan pickups, allocate and dispatch deliveries, correct quantities, resolve discrepancies and review reports. |
@@ -13,6 +15,8 @@ Food Relay tracks one product and one unit per donation. A donation closes when 
 Open **Pickups** to review today's, upcoming and overdue collections. Open a record to confirm its requested date or set a new date and time window. The donor sees the confirmed schedule. Pickup cards show the donation address and the donor's operational contact.
 
 A donor or coordinator can cancel a donation before collection and record a reason. The canceled record remains in the donation history and CSV.
+
+Before collection, use **Edit donation details** to update the product, unit, offered quantity or pickup information. Changing a confirmed pickup’s date or address requires the coordinator to confirm the schedule again. Coordinators can see the edited fields in the activity history.
 
 ## Dispatch and confirm receipt
 

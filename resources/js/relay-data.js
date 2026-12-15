@@ -13,6 +13,7 @@ export const statuses = {
 
 export const actions = {
   announced: 'Donation announced',
+  donation_edited: 'Donation details updated',
   pickup_scheduled: 'Pickup schedule confirmed',
   collected: 'Collection confirmed',
   collection_corrected: 'Collection quantity corrected',
@@ -40,9 +41,9 @@ const requestErrors = {
   429: 'Too many attempts. Wait a moment and try again.',
 };
 
-export async function relayRequest(path, { body, signal } = {}) {
+export async function relayRequest(path, { body, signal, method = body === undefined ? 'GET' : 'POST' } = {}) {
   const response = await fetch(path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers: { Accept: 'application/json', 'Accept-Language': document.documentElement.lang, ...(body === undefined ? {} : {
       'Content-Type': 'application/json',
       'X-CSRF-TOKEN': csrf,

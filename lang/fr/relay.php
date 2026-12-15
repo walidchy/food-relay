@@ -6,6 +6,8 @@ return [
     'back_to_workspace' => 'Retour à l’espace de travail',
     'opening_workspace' => 'Ouverture de l’espace de travail…',
     'javascript_required' => 'Activez JavaScript pour ouvrir votre espace de travail.',
+    'donation_edit_unavailable' => 'Les détails du don peuvent être modifiés avant la collecte ou l’annulation.',
+    'donation_details_changed' => 'Ce don a été modifié. Rouvrez sa fiche et vérifiez les dernières informations avant de le modifier.',
     'invalid_credentials' => 'L’adresse e-mail ou le mot de passe est incorrect.',
     'current_password_invalid' => 'Le mot de passe actuel est incorrect.',
     'session_access_changed' => 'L’accès à l’espace a changé. Reconnectez-vous.',

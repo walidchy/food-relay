@@ -316,12 +316,20 @@ tbody tr:hover { background: #f8fbf8; }
 .dialog-heading { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: #fff; padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
 .dialog-heading h2 { overflow-wrap: anywhere; }
 .dialog-body { padding: .9rem 1rem 1.2rem; }
-.donation-share { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; margin-bottom: .8rem; }
+.donation-share { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; grid-column: 1 / -1; }
 .donation-share .field { flex: 1 0 100%; }
+.detail-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem .8rem; align-items: start; padding: .85rem; border: 1px solid var(--border); border-radius: .75rem; background: #f5f9f5; margin-bottom: .85rem; }
+.detail-identity { display: flex; align-items: center; gap: .65rem; min-width: 0; overflow-wrap: anywhere; }
+.detail-identity strong { font-variant-numeric: tabular-nums; }
+.detail-identity p { color: var(--muted); font-size: .85rem; }
+.detail-identity .overview-row-icon, .pickup-address svg { flex-shrink: 0; }
+.detail-overview .pickup-address { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .45rem; margin: 0; }
+.pickup-address svg { align-self: flex-start; margin-top: .14rem; color: var(--accent); }
+.detail-loading .relay-state-progress { margin-top: .65rem; max-width: 15rem; }
+.detail-section summary svg { vertical-align: -.17em; }
 .action-form fieldset { min-inline-size: 0; display: grid; gap: .8rem; border: 0; padding: 0; margin: 0; }
 .action-form button { justify-self: start; }
-.detail-subtitle, .pickup-address { margin-bottom: .5rem; font-size: .88rem; }
-.pickup-address { overflow-wrap: anywhere; }
+.pickup-address { overflow-wrap: anywhere; font-size: .88rem; }
 .quantity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .45rem; margin: .85rem 0; }
 .quantity-grid div { background: #f2f6f2; border-radius: .55rem; padding: .55rem; min-width: 0; }
 .quantity-grid dt { font-size: .76rem; color: var(--muted); }
@@ -390,6 +398,7 @@ tbody tr:hover { background: #f8fbf8; }
 .invite-panel .action-form { width: 100%; }
 .invite-email { overflow-wrap: anywhere; min-width: 0; }
 .history li { display: flex; align-items: start; gap: .55rem; font-size: .85rem; }
+.history li > div { min-width: 0; overflow-wrap: anywhere; }
 .history svg { flex-shrink: 0; margin-top: .1rem; color: var(--accent); }
 .history p { font-size: .78rem; }
 @media (max-width: 900px) {

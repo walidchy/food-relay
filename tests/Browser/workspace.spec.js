@@ -130,8 +130,13 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await field(announce, 'Pickup address').fill('Fictional pickup address');
       await button(announce, 'Announce donation').click();
       await expect(dialog(donor).getByRole('heading', { name: product, exact: true })).toBeVisible();
+      const edit = await openForm(dialog(donor), 'Edit donation details');
+      await field(edit, 'Pickup address').fill('Fictional pickup at the north gate');
+      await button(edit, 'Save donation details').click();
+      await expect(dialog(donor).getByText('Fictional pickup at the north gate', { exact: true })).toBeVisible();
 
       const detail = await openNotification(coordinator, 'Donation announced');
+      await expect(detail.getByText('Updated Pickup address', { exact: true })).toBeVisible();
       const schedule = await openForm(detail, 'Confirm pickup schedule');
       await field(schedule, 'Start time').fill('09:00');
       await field(schedule, 'End time').fill('10:30');

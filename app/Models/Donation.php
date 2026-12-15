@@ -14,7 +14,7 @@ class Donation extends Model
         'pickup_address', 'pickup_date', 'collected_at',
         'scheduled_pickup_date', 'pickup_window_start', 'pickup_window_end', 'pickup_schedule_version',
         'cancelled_at', 'cancellation_note',
-        'unallocated_accounted', 'collection_version', 'collection_correction_note',
+        'unallocated_accounted', 'collection_version', 'collection_correction_note', 'details_version',
     ];
 
     protected function casts(): array
@@ -28,6 +28,7 @@ class Donation extends Model
             'cancelled_at' => 'datetime',
             'unallocated_accounted' => 'integer',
             'collection_version' => 'integer',
+            'details_version' => 'integer',
         ];
     }
 

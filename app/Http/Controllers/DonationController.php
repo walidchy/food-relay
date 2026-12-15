@@ -9,6 +9,7 @@ use App\Models\Organization;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,14 @@ use Illuminate\Validation\ValidationException;
 
 class DonationController extends Controller
 {
+    private const DONATION_RULES = [
+        'product' => ['required', 'string', 'max:120'],
+        'unit' => ['required', 'in:crates,kg,boxes,items'],
+        'offered_quantity' => ['required', 'integer', 'between:1,1000000'],
+        'pickup_date' => ['required', 'date_format:Y-m-d'],
+        'pickup_address' => ['required', 'string', 'max:255'],
+    ];
+
     public function workspace(Request $request): JsonResponse
     {
         $organization = $this->organization($request);
@@ -75,6 +84,8 @@ class DonationController extends Controller
                             ? ($details['note'] ?? null) : null,
                         'receiver' => $event->action === 'receipt_followed_up' ? $details['receiver'] : null,
                         'next_check_at' => $event->action === 'receipt_followed_up' ? $details['next_check_at'] : null,
+                        'edited_fields' => $event->action === 'donation_edited' ? array_keys($details['changes']) : null,
+                        'pickup_reset' => $event->action === 'donation_edited' && $details['pickup_reset'],
                         'pickup' => $event->action === 'pickup_scheduled' ? ($details['plan'] ?? null) : null,
                         'created_at' => Carbon::parse($event->created_at)->toIso8601String(),
                     ];
@@ -88,18 +99,14 @@ class DonationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $organization = $this->organization($request, ['donor', 'coordinator']);
-        $fields = $request->validate([
+        $fields = $request->validate(self::DONATION_RULES + [
             'request_id' => ['required', 'uuid'],
-            'product' => ['required', 'string', 'max:120'],
-            'unit' => ['required', Rule::in(['crates', 'kg', 'boxes', 'items'])],
-            'offered_quantity' => ['required', 'integer', 'between:1,1000000'],
-            'pickup_date' => ['required', 'date_format:Y-m-d'],
-            'pickup_address' => ['required', 'string', 'max:255'],
             'donor_id' => [Rule::requiredIf($organization->kind === 'coordinator'), 'nullable', 'integer',
                 Rule::exists('organizations', 'id')->where('kind', 'donor')->where('network_id', $organization->network_id)],
         ]);
 
-        $donation = DB::transaction(function () use ($request, $fields, $organization) {
+        $definition = $this->donationDefinition($fields);
+        $donation = DB::transaction(function () use ($request, $fields, $definition, $organization) {
             $donorId = $organization->kind === 'donor' ? $organization->id : $fields['donor_id'];
             Organization::whereKey($donorId)->lockForUpdate()->firstOrFail();
             $donation = Donation::firstOrCreate([
@@ -107,28 +114,73 @@ class DonationController extends Controller
                 'request_id' => $fields['request_id'],
             ], [
                 'network_id' => $organization->network_id,
-                'product' => $fields['product'],
-                'unit' => $fields['unit'],
-                'offered_quantity' => $fields['offered_quantity'],
-                'pickup_date' => $fields['pickup_date'],
-                'pickup_address' => $fields['pickup_address'],
-            ]);
+            ] + $definition);
             if ($donation->wasRecentlyCreated) {
                 $this->record($request, $donation, 'announced', ['quantity' => $donation->offered_quantity]);
-            } elseif (
-                $donation->product !== $fields['product']
-                || $donation->unit !== $fields['unit']
-                || $donation->offered_quantity !== (int) $fields['offered_quantity']
-                || $donation->pickup_date !== $fields['pickup_date']
-                || $donation->pickup_address !== $fields['pickup_address']
-            ) {
-                abort(409, __('relay.donation_conflict'));
+            } else {
+                abort_unless($this->originalAnnouncement($donation) === $definition, 409, __('relay.donation_conflict'));
             }
 
             return $donation;
         }, 3);
 
         return response()->json(['id' => $donation->id], $donation->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $organization = $this->organization($request, ['donor', 'coordinator']);
+        $data = $request->validate(self::DONATION_RULES + ['version' => ['required', 'integer', 'between:0,2147483646']]);
+        $definition = $this->donationDefinition($data);
+
+        DB::transaction(function () use ($request, $organization, $id, $data, $definition) {
+            $donation = $this->lockDonation($organization, $id);
+            abort_if($donation->collected_quantity !== null || $donation->cancelled_at !== null, 409, __('relay.donation_edit_unavailable'));
+            $previous = $donation->only(array_keys(self::DONATION_RULES));
+            if ($previous === $definition) {
+                return;
+            }
+
+            abort_unless($donation->details_version === (int) $data['version'], 409, __('relay.donation_details_changed'));
+            $changes = array_diff_assoc($definition, $previous);
+            $pickupChanged = isset($changes['pickup_date']) || isset($changes['pickup_address']);
+            $pickupReset = $pickupChanged && $donation->scheduled_pickup_date !== null;
+            $update = $definition + ['details_version' => $donation->details_version + 1];
+            if ($pickupChanged) {
+                $update += [
+                    'scheduled_pickup_date' => null,
+                    'pickup_window_start' => null,
+                    'pickup_window_end' => null,
+                    'pickup_schedule_version' => $donation->pickup_schedule_version + 1,
+                ];
+            }
+
+            $donation->update($update);
+            $this->record($request, $donation, 'donation_edited', [
+                'previous' => $previous, 'changes' => $changes, 'pickup_reset' => $pickupReset,
+            ]);
+        }, 3);
+
+        return response()->json(['id' => $id]);
+    }
+
+    private function donationDefinition(array $fields): array
+    {
+        $fields['offered_quantity'] = (int) $fields['offered_quantity'];
+
+        return Arr::only($fields, array_keys(self::DONATION_RULES));
+    }
+
+    private function originalAnnouncement(Donation $donation): array
+    {
+        if ($donation->details_version > 0) {
+            $firstEdit = DB::table('donation_events')->where('donation_id', $donation->id)
+                ->where('action', 'donation_edited')->oldest('id')->value('details');
+
+            return json_decode($firstEdit, true, flags: JSON_THROW_ON_ERROR)['previous'];
+        }
+
+        return $donation->only(array_keys(self::DONATION_RULES));
     }
 
     public function schedulePickup(Request $request, int $id): JsonResponse
@@ -613,6 +665,7 @@ class DonationController extends Controller
                 $result['cancelled_at'] = $donation->cancelled_at;
                 $result['cancellation_note'] = $donation->cancellation_note;
                 $result['collection_version'] = $donation->collection_version;
+                $result['details_version'] = $donation->details_version;
                 if ($organization->kind === 'coordinator') {
                     $result['donor_contact'] = $donation->donor->contactDetails();
                 }
