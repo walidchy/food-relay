@@ -123,7 +123,12 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('events.0.edited_fields', ['pickup_address'])->assertJsonPath('events.0.pickup_reset', true);
         $this->getJson('/api/notifications')->assertOk()->assertJsonPath('notifications.0.action', 'donation_edited');
         $this->postJson($path.'/pickup', ['date' => '2026-12-16', 'version' => 1])->assertConflict();
-        $this->postJson($path.'/collect', ['quantity' => 40])->assertOk();
+        $collection = ['quantity' => 40, 'details_version' => 0, 'pickup_version' => 1];
+        $this->postJson($path.'/collect', $collection)->assertConflict();
+        $this->postJson($path.'/pickup', ['date' => '2026-12-16', 'version' => 2])->assertOk();
+        $this->postJson($path.'/collect', ['details_version' => 2, 'pickup_version' => 2] + $collection)->assertConflict();
+        $this->postJson($path.'/collect', ['details_version' => 2, 'pickup_version' => 3] + $collection)->assertOk();
+        $this->postJson($path.'/collect', ['details_version' => 2, 'pickup_version' => 3] + $collection)->assertOk();
         $this->patchJson($path, ['unit' => 'kg', 'version' => 2] + $edit)->assertConflict();
     }
 

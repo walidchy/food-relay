@@ -6,6 +6,7 @@ return [
     'back_to_workspace' => 'Back to workspace',
     'opening_workspace' => 'Opening workspace…',
     'refresh_form' => 'The session changed. Review the form and submit it again.',
+    'collect_record_changed' => 'The donation or pickup schedule changed. Refresh this record and review it before confirming collection.',
     'javascript_required' => 'Enable JavaScript to open your workspace.',
     'donation_edit_unavailable' => 'Donation details can be edited before collection or cancellation.',
     'donation_details_changed' => 'Someone updated this donation. Reopen its details and review the latest information before editing.',

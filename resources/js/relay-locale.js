@@ -108,6 +108,7 @@ const french = {
   'Try again': 'Réessayer',
   'Loading donation…': 'Chargement du don…',
   'Loading donations…': 'Chargement des dons…',
+  'Refresh record': 'Actualiser la fiche',
   'Opening workspace…': 'Ouverture de l’espace…',
   'Close dialog': 'Fermer la fenêtre',
   'Saving…': 'Enregistrement…',

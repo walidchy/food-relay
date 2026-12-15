@@ -266,9 +266,14 @@ class DonationController extends Controller
     public function collect(Request $request, int $id): JsonResponse
     {
         $organization = $this->organization($request, ['coordinator']);
-        $quantity = (int) $request->validate(['quantity' => ['required', 'integer', 'between:1,1000000']])['quantity'];
+        $data = $request->validate([
+            'quantity' => ['required', 'integer', 'between:1,1000000'],
+            'details_version' => ['required_with:pickup_version', 'integer', 'between:0,2147483647'],
+            'pickup_version' => ['required_with:details_version', 'integer', 'between:0,2147483647'],
+        ]);
+        $quantity = (int) $data['quantity'];
 
-        DB::transaction(function () use ($request, $id, $organization, $quantity) {
+        DB::transaction(function () use ($request, $id, $organization, $quantity, $data) {
             $donation = $this->lockDonation($organization, $id);
             abort_if($donation->cancelled_at !== null, 409, __('relay.donation_already_cancelled'));
             if ($donation->collected_quantity !== null) {
@@ -276,6 +281,12 @@ class DonationController extends Controller
 
                 return;
             }
+
+            if (isset($data['details_version'])) {
+                abort_unless($donation->details_version === (int) $data['details_version']
+                    && $donation->pickup_schedule_version === (int) $data['pickup_version'], 409, __('relay.collect_record_changed'));
+            }
+
             $donation->update(['collected_quantity' => $quantity, 'collected_at' => now()]);
             $this->record($request, $donation, 'collected', ['quantity' => $quantity]);
         }, 3);

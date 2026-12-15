@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight, BarChart3, Bell, CalendarDays, CircleAlert, CircleCheck,
-  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, Sprout, Truck, Users,
+  ClipboardList, KeyRound, LayoutGrid, Link, LogOut, Package, Plus, RefreshCw, Sprout, Truck, Users,
 } from 'lucide-react';
 import { demo, relayRequest, roleNames, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
@@ -188,7 +188,7 @@ function selectedDonationId() {
   return /^[1-9]\d*$/.test(value ?? '') && Number.isSafeInteger(id) ? id : null;
 }
 
-function CopyDonationLink({ id }) {
+function DonationRecordTools({ id, onRefresh }) {
   const { t } = useLocale();
   const [result, setResult] = useState('');
   const url = new URL(window.location.pathname, window.location.origin);
@@ -205,6 +205,9 @@ function CopyDonationLink({ id }) {
   return <div className="donation-share">
     <button type="button" className="button secondary" onClick={copy}>
       <Link size={16} aria-hidden="true" />{t('Copy donation link')}
+    </button>
+    <button type="button" className="button secondary" onClick={onRefresh}>
+      <RefreshCw size={16} aria-hidden="true" />{t('Refresh record')}
     </button>
     {result === 'copied' && <span role="status">{t('Link copied.')}</span>}
     {result === 'manual' && <Field label="Donation link">
@@ -306,6 +309,11 @@ function Workspace({ data, refresh, onLogout }) {
       setMessage('Saved. Refresh the page to see the updated list.');
     }
   };
+  const refreshDetail = () => {
+    setDetail(null);
+    setDetailError('');
+    reviseDetail((value) => value + 1);
+  };
   const announce = async ({ id }) => {
     setNewDonation(false);
     reset();
@@ -380,10 +388,10 @@ function Workspace({ data, refresh, onLogout }) {
       {selectedId && <RelayDialog title={detail?.product || t('Donation details')} onClose={close}>
         <div className="dialog-body">
           {detailError && <div className="error-note" role="alert">{t(detailError)}
-            <button type="button" className="button secondary" onClick={() => { setDetailError(''); reviseDetail((value) => value + 1); }}>{t('Try again')}</button>
+            <button type="button" className="button secondary" onClick={refreshDetail}>{t('Try again')}</button>
           </div>}
           {detail ? <DonationDetails donation={detail} role={user.role} partners={partners}
-            toolbar={<CopyDonationLink key={detail.id} id={detail.id} />} pickupToday={pickupToday}
+            toolbar={<DonationRecordTools key={detail.id} id={detail.id} onRefresh={refreshDetail} />} pickupToday={pickupToday}
             pickupTimezone={pickupTimezone} receiptWindowHours={receiptWindowHours} onSaved={reload} />
             : !detailError && <div className="detail-loading" role="status">
               <p>{t('Loading donation…')}</p><div className="relay-state-progress" aria-hidden="true" />

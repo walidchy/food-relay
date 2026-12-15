@@ -336,6 +336,8 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
       {coordinator && d.collected_quantity == null && !d.cancelled_at && (
         <section className="detail-section"><h3>{t('Confirm collection')}</h3>
           <ActionForm path={path + '/collect'} text="Confirm collection" onSaved={onSaved}>
+            <input name="details_version" type="hidden" value={d.details_version} readOnly />
+            <input name="pickup_version" type="hidden" value={d.pickup.version} readOnly />
             <Field label="Collected quantity"><input name="quantity" type="number" min={1} max={1000000} defaultValue={d.offered_quantity} required /></Field>
           </ActionForm>
         </section>
