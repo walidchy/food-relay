@@ -118,6 +118,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await menu.click();
       await expect(nav(receiver, 'Donations')).toBeVisible();
       await expect(nav(receiver, 'Team')).toHaveCount(0);
+      await expect(nav(receiver, 'Handover')).toHaveCount(0);
       await receiver.keyboard.press('Escape');
       await expect(menu).toHaveAttribute('aria-expanded', 'false');
       await expect(menu).toBeFocused();
@@ -207,6 +208,16 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(coordinator.getByText('No receipt follow-ups are due.', { exact: true })).toBeVisible();
       await button(coordinator, 'Overdue receipts 0').click();
       await expect(coordinator.getByText('No receipts are overdue.', { exact: true })).toBeVisible();
+      await nav(coordinator, 'Handover').click();
+      await button(coordinator, 'Awaiting receipt 1').click();
+      await expect(coordinator).toHaveURL(/view=handover&status=waiting/);
+      const task = coordinator.getByRole('button', { name: /Browser vegetables.*Browser Kitchen/ });
+      await expect(task).toContainText('Kitchen asked us to check again this afternoon.');
+      await task.click();
+      await expect(dialog(coordinator).getByRole('heading', { name: product })).toBeVisible();
+      await button(dialog(coordinator), 'Close dialog').click();
+      await button(coordinator, 'Priority actions 0').click();
+      await expect(button(coordinator, 'Print selection')).toBeDisabled();
     });
 
     await test.step('Record a receipt on mobile and correct the quantity', async () => {

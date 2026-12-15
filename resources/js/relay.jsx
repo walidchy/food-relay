@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowRight, Bell, Building2, CalendarDays, ChartColumnIncreasing, CircleAlert, CircleCheck,
+  ArrowRight, Bell, Building2, CalendarDays, ChartColumnIncreasing, ClipboardList, CircleAlert, CircleCheck,
   LayoutDashboard, Link, LogOut, Menu, Package, PackageOpen, Plus, RefreshCw, Settings2, Sprout, Truck, UsersRound, X,
 } from 'lucide-react';
 import { demo, relayRequest, roleNames, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
 import DispatchBoard, { dispatchStages } from './DispatchBoard';
 import DiscrepancyBoard from './DiscrepancyBoard';
+import Handover from './Handover';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
@@ -27,6 +28,10 @@ const workspacePages = {
   overview: {
     label: 'Overview', icon: LayoutDashboard, title: 'Donation overview',
     description: 'Follow collections and deliveries across your workspace.',
+  },
+  handover: {
+    label: 'Handover', title: 'Shift handover', icon: ClipboardList, coordinator: true,
+    description: 'Review open work and print a brief for the next shift.',
   },
   donations: {
     label: 'Donations', icon: PackageOpen, title: 'Donations',
@@ -57,7 +62,7 @@ const workspacePages = {
 };
 
 const sidebarGroups = [
-  { label: 'Operations', pages: ['overview', 'donations', 'pickups', 'dispatch', 'discrepancies'] },
+  { label: 'Operations', pages: ['overview', 'handover', 'donations', 'pickups', 'dispatch', 'discrepancies'] },
   { label: 'Management', pages: ['reports', 'team', 'account'] },
 ];
 
@@ -67,6 +72,9 @@ function workspaceLocation(role) {
   const view = Object.hasOwn(workspacePages, wanted) && (!workspacePages[wanted].coordinator || role === 'coordinator')
     ? wanted : 'overview';
   const status = params.get('status');
+  if (view === 'handover') {
+    return { view, status: ['urgent', 'transport', 'waiting'].includes(status) ? status : '' };
+  }
   if (view === 'dispatch') {
     return { view, status: Object.hasOwn(dispatchStages, status) ? status : 'ready' };
   }
@@ -420,6 +428,7 @@ function Workspace({ data, refresh, onLogout }) {
           </header>}
           {message && <div className="workspace-message" role="status">{t(message)}</div>}
           {view === 'inbox' ? <NotificationPanel key={inboxRevision} unreadCount={unread} onCount={applyUnread} onOpen={open} />
+          : view === 'handover' ? <Handover data={data} stage={status} setStage={setStatus} onOpen={open} onRefresh={refresh} />
           : view === 'reports' ? <ReportPanel /> : view === 'team' ? (
             <TeamBoard onPartnersChanged={refresh} />
           ) : view === 'pickups' ? (
