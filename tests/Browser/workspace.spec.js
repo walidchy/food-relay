@@ -180,6 +180,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await button(unallocated, 'Save outcome').click();
       await expect(detail.getByText('Five crates returned before dispatch.', { exact: true })).toBeVisible();
       await button(detail, 'Close dialog').click();
+      await expect(nav(coordinator, 'Dispatch')).toHaveAccessibleDescription('Deliveries to dispatch 1');
       await nav(coordinator, 'Dispatch').click();
       const delivery = coordinator.getByRole('article').filter({ hasText: product });
       await expect(delivery.getByText('Kitchen side entrance', { exact: true })).toBeVisible();
@@ -189,6 +190,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await field(departure, 'Handoff note (optional)').fill('Use the side door.');
       await button(departure, 'Confirm departure').click();
       await expect(coordinator.getByText('No deliveries are ready to dispatch.', { exact: true })).toBeVisible();
+      await expect(nav(coordinator, 'Dispatch')).toHaveAccessibleDescription('');
       await button(coordinator, 'Awaiting receipt 1').click();
       await expect(coordinator).toHaveURL(/view=dispatch&status=in_transit/);
       await expect(delivery.getByText('Receipt deadline', { exact: true })).toBeVisible();

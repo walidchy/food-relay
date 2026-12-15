@@ -128,6 +128,18 @@ p { color: var(--muted); }
   font-weight: 600;
   text-decoration: none;
 }
+.sidebar-count {
+  margin-inline-start: auto;
+  padding: .15rem .42rem;
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  background: #254b3d;
+  color: #c5f3d9;
+  border-radius: .5rem;
+}
+.sidebar nav a[aria-current="page"] .sidebar-count { background: #bcf0d2; color: #123d29; }
 .sidebar nav a svg { color: #9dbbaa; flex-shrink: 0; }
 .sidebar nav a:hover { background: #ffffff12; color: #fff; }
 .sidebar nav a[aria-current="page"] { background: #224739; border-color: #426757; color: #fff; }

@@ -147,8 +147,8 @@ function Login({ onLoggedIn, notice }) {
   );
 }
 
-function WorkspaceNav({ user, network, view, navigate, onLogout }) {
-  const { t } = useLocale();
+function WorkspaceNav({ user, network, view, navigate, onLogout, counts }) {
+  const { t, number } = useLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebar = useRef(null);
   const toggle = useRef(null);
@@ -164,7 +164,11 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
       if (!sidebar.current?.contains(event.target)) setMenuOpen(false);
     };
     document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
   }, [menuOpen]);
 
   return (
@@ -185,12 +189,22 @@ function WorkspaceNav({ user, network, view, navigate, onLogout }) {
             {coordinator && <p className="sidebar-group-label">{t(label)}</p>}
             {pages.filter(id => coordinator || !workspacePages[id].coordinator).map(id => {
               const { label, icon: Icon } = workspacePages[id];
-              return <a key={id} href={workspaceUrl(id).href} aria-current={view === id ? 'page' : undefined} onClick={(event) => {
+              const queue = counts?.[id];
+              const description = queue?.count ? panelId + '-' + id : undefined;
+              return <a key={id} href={workspaceUrl(id).href} aria-describedby={description} aria-current={view === id ? 'page' : undefined} onClick={(event) => {
                 if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 if (menuOpen) closeMenu();
                 navigate(id);
-              }}><Icon size={19} strokeWidth={1.85} aria-hidden="true" />{t(label)}</a>;
+              }}>
+                <Icon size={19} strokeWidth={1.85} aria-hidden="true" />{t(label)}
+                {description && <>
+                  <span className="sidebar-count" aria-hidden="true" title={t(queue.label)}>
+                    {queue.count > 99 ? '99+' : number(queue.count)}
+                  </span>
+                  <span className="sr-only" id={description} aria-hidden="true">{t(queue.label)} {number(queue.count)}</span>
+                </>}
+              </a>;
             })}
           </div>)}
         </nav>
@@ -270,6 +284,11 @@ function Workspace({ data, refresh, onLogout }) {
   const [message, setMessage] = useState('');
   const [detailRevision, reviseDetail] = useState(0);
   const [inboxRevision, reviseInbox] = useState(0);
+  const counts = user.role === 'coordinator' ? {
+    pickups: { count: pickups.length, label: 'Awaiting collection' },
+    dispatch: { count: dispatches.filter(item => item.awaiting_dispatch).length, label: 'Deliveries to dispatch' },
+    discrepancies: { count: discrepancies.length, label: 'Open discrepancies' },
+  } : null;
   const { count: unread, apply: applyUnread } = useNotificationCount();
   const coordinator = user.role === 'coordinator';
   const { title, description } = workspacePages[view];
@@ -370,7 +389,7 @@ function Workspace({ data, refresh, onLogout }) {
 
   return (
     <div className="workspace">
-      <WorkspaceNav user={user} network={network} view={view} navigate={navigate} onLogout={signOut} />
+      <WorkspaceNav counts={counts} user={user} network={network} view={view} navigate={navigate} onLogout={signOut} />
       <main className="workspace-content" id="workspace-main">
         <div className="content-bar">
           <div className="workspace-identity"><span>{user.organization}</span>
@@ -414,7 +433,7 @@ function Workspace({ data, refresh, onLogout }) {
           ) : view === 'account' ? (
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
-            {view === 'overview' && <OperationsOverview data={data} navigate={navigate} onOpen={open} />}
+            {view === 'overview' && <OperationsOverview counts={counts} data={data} navigate={navigate} onOpen={open} />}
             <DonationList key={view + ':' + status} workspace={data} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}

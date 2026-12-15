@@ -122,15 +122,15 @@ function TodaysPickups({ pickups, onOpen, navigate }) {
   </section>;
 }
 
-export default function OperationsOverview({ data, navigate, onOpen }) {
-  const { user, dashboard, pickups, dispatches, discrepancies } = data;
+export default function OperationsOverview({ data, navigate, onOpen, counts }) {
+  const { user, dashboard, pickups, dispatches } = data;
   const coordinator = user.role === 'coordinator';
   const receiver = user.role === 'receiver';
   const metrics = [
     { label: 'Total donations', value: dashboard.donations, icon: PackageOpen, tone: 'mint', view: 'donations' },
     ...(coordinator ? [
-      { label: 'Awaiting collection', value: pickups.length, icon: CalendarClock, tone: 'blue', view: 'pickups' },
-      { label: 'Deliveries to dispatch', value: dispatches.filter((item) => item.awaiting_dispatch).length, icon: Truck, tone: 'purple', view: 'dispatch', status: 'ready' },
+      { label: counts.pickups.label, value: counts.pickups.count, icon: CalendarClock, tone: 'blue', view: 'pickups' },
+      { label: counts.dispatch.label, value: counts.dispatch.count, icon: Truck, tone: 'purple', view: 'dispatch', status: 'ready' },
       { label: 'Awaiting receipt', value: dispatches.filter((item) => !item.awaiting_dispatch).length, icon: PackageCheck, tone: 'amber', view: 'dispatch', status: 'in_transit' },
     ] : [
       { label: receiver ? 'Awaiting dispatch' : 'Awaiting collection',
@@ -151,7 +151,7 @@ export default function OperationsOverview({ data, navigate, onOpen }) {
           icon: CircleAlert, view: 'dispatch', status: 'overdue' },
         { label: 'Follow-ups due', count: dispatches.filter((item) => item.follow_up?.due).length,
           icon: Clock3, view: 'dispatch', status: 'followups' },
-        { label: 'Open discrepancies', count: discrepancies.length, icon: PackageCheck, view: 'discrepancies' },
+        { ...counts.discrepancies, icon: PackageCheck, view: 'discrepancies' },
       ]} />
       <TodaysPickups pickups={pickups} onOpen={onOpen} navigate={navigate} />
     </div>}
