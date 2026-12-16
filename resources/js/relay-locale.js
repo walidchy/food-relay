@@ -265,6 +265,7 @@ const french = {
   'No overdue tasks or open delivery discrepancies.': 'Aucun retard ni écart de livraison à traiter.',
   'Today’s pickups': 'Collectes du jour',
   'View planner': 'Voir le planning',
+  'View all upcoming': 'Voir toutes les prochaines collectes',
   'No pickups are planned for today.': 'Aucune collecte prévue aujourd’hui.',
   'No receipt follow-ups are due.': 'Aucune relance de réception à effectuer.',
   'Follow-up due': 'Relance à effectuer',
