@@ -160,12 +160,19 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await field(schedule, 'End time').fill('10:30');
       await button(schedule, 'Save pickup schedule').click();
       await expect(detail.getByText('09:00–10:30', { exact: true })).toBeVisible();
-      await button(detail, 'Confirm collection').click();
-      const correction = await openForm(detail, 'Correct collection');
+      await button(detail, 'Close dialog').click();
+      await nav(coordinator, 'Overview').click();
+      await button(coordinator, 'View all upcoming').click();
+      await expect(coordinator).toHaveURL(/view=pickups&status=upcoming/);
+      await expect(coordinator.getByRole('article').filter({ hasText: product })).toBeVisible();
+      await openNotification(coordinator, 'Donation announced');
+      const scheduledDetail = dialog(coordinator);
+      await button(scheduledDetail, 'Confirm collection').click();
+      const correction = await openForm(scheduledDetail, 'Correct collection');
       await field(correction, 'Collected quantity').fill('48');
       await field(correction, 'Correction reason').fill('Two crates stayed with the donor.');
       await button(correction, 'Save correction').click();
-      await expect(detail.getByText('Changed from 50 crates to 48 crates.', { exact: true })).toBeVisible();
+      await expect(scheduledDetail.getByText('Changed from 50 crates to 48 crates.', { exact: true })).toBeVisible();
     });
 
     await test.step('Allocate, account for unallocated food and dispatch', async () => {

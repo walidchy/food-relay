@@ -311,7 +311,9 @@ p { color: var(--muted); }
 .overview-count { background: #fff0d9; color: #7b4b16; padding: .18rem .45rem; border-radius: .42rem; font-weight: 700; }
 .overview-window { display: grid; gap: .12rem; color: var(--muted); font-size: .76rem; text-align: end; font-variant-numeric: tabular-nums; }
 .overview-window time { color: var(--ink); font-weight: 680; }
-.overview-agenda-title { padding: .55rem 1rem; border-top: 1px solid var(--border); color: #496459; background: #f7faf7; font-size: .75rem; font-weight: 750; }
+.overview-agenda-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--border); background: #f7faf7; }
+.overview-agenda-title { padding: .55rem 1rem; color: #496459; font-size: .75rem; font-weight: 750; }
+.overview-agenda-heading .overview-text-button { margin-inline-start: 0; margin-inline-end: .5rem; }
 .overview-pickup-row small { display: block; color: var(--muted); margin-top: .14rem; font-size: .73rem; }
 .overview-empty { display: flex; align-items: center; gap: .7rem; padding: 1rem; min-height: 74px; border-top: 1px solid var(--border); font-size: .86rem; }
 .overview-empty svg { color: var(--accent); flex-shrink: 0; }

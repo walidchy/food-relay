@@ -116,7 +116,12 @@ function TodaysPickups({ pickups, onOpen, navigate }) {
       <p>{t('No pickups are planned for today.')}</p>
     </div>}
     {upcoming.length > 0 && <>
-      <h3 className="overview-agenda-title">{t('Upcoming')}</h3>
+      <div className="overview-agenda-heading">
+        <h3 className="overview-agenda-title">{t('Upcoming')}</h3>
+        <button type="button" className="overview-text-button" onClick={() => navigate('pickups', 'upcoming')}>
+          {t('View all upcoming')}<ArrowUpRight size={16} aria-hidden="true" />
+        </button>
+      </div>
       <PickupRows pickups={upcoming} showDate onOpen={onOpen} />
     </>}
   </section>;
