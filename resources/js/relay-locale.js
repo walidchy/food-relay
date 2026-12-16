@@ -266,6 +266,7 @@ const french = {
   'Today’s pickups': 'Collectes du jour',
   'View planner': 'Voir le planning',
   'View all upcoming': 'Voir toutes les prochaines collectes',
+  'Upcoming pickups ({count})': 'Collectes à venir ({count})',
   'No pickups are planned for today.': 'Aucune collecte prévue aujourd’hui.',
   'No receipt follow-ups are due.': 'Aucune relance de réception à effectuer.',
   'Follow-up due': 'Relance à effectuer',
