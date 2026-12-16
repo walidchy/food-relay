@@ -101,9 +101,10 @@ function PickupRows({ pickups, showDate, onOpen }) {
 }
 
 function TodaysPickups({ pickups, onOpen, navigate }) {
-  const { t } = useLocale();
+  const { number, t } = useLocale();
   const today = pickups.filter(({ phase }) => phase === 'today').slice(0, 3);
-  const upcoming = pickups.filter(({ phase }) => phase === 'upcoming').slice(0, 2);
+  const allUpcoming = pickups.filter(({ phase }) => phase === 'upcoming');
+  const upcoming = allUpcoming.slice(0, 2);
   return <section className="donations-panel overview-panel" aria-labelledby="today-title">
     <header className="overview-panel-heading">
       <span className="overview-panel-icon mint"><CalendarClock size={19} aria-hidden="true" /></span>
@@ -117,7 +118,7 @@ function TodaysPickups({ pickups, onOpen, navigate }) {
     </div>}
     {upcoming.length > 0 && <>
       <div className="overview-agenda-heading">
-        <h3 className="overview-agenda-title">{t('Upcoming')}</h3>
+        <h3 className="overview-agenda-title">{t('Upcoming pickups ({count})', { count: number(allUpcoming.length) })}</h3>
         <button type="button" className="overview-text-button" onClick={() => navigate('pickups', 'upcoming')}>
           {t('View all upcoming')}<ArrowUpRight size={16} aria-hidden="true" />
         </button>
