@@ -162,6 +162,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(detail.getByText('09:00–10:30', { exact: true })).toBeVisible();
       await button(detail, 'Close dialog').click();
       await nav(coordinator, 'Overview').click();
+      await expect(coordinator.getByRole('heading', { name: 'Upcoming pickups (1)' })).toBeVisible();
       await button(coordinator, 'View all upcoming').click();
       await expect(coordinator).toHaveURL(/view=pickups&status=upcoming/);
       await expect(coordinator.getByRole('article').filter({ hasText: product })).toBeVisible();
