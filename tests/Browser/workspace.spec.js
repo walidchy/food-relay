@@ -294,11 +294,45 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await expect(coordinator).toHaveURL(/view=donations&status=closed/);
       await coordinator.reload();
       await expect(field(coordinator, 'Filter by status')).toHaveValue('closed');
+      let signalPageTwo;
+      const pageTwoStarted = new Promise((resolve) => { signalPageTwo = resolve; });
+      let releasePageTwo;
+      const pageTwoGate = new Promise((resolve) => { releasePageTwo = resolve; });
+      await coordinator.route(/\/api\/donations\?/, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get('q') === 'browser veg' && url.searchParams.get('page') === '2') {
+          signalPageTwo();
+          await pageTwoGate;
+        }
+        const response = await route.fetch();
+        const payload = await response.json();
+        if (url.searchParams.get('q') === 'browser veg' && url.searchParams.get('page') === '1') {
+          payload.pages = 2;
+          payload.matched = 21;
+        } else if (url.searchParams.get('q') === 'browser veg' && url.searchParams.get('page') === '2') {
+          payload.page = 2;
+          payload.pages = 2;
+          payload.matched = 21;
+          payload.donations = [];
+        }
+        await route.fulfill({ response, body: JSON.stringify(payload) });
+      });
       const search = field(coordinator, 'Search donations');
       await search.fill('No such donation');
       await expect(coordinator.getByText('No donations match these filters.', { exact: true })).toBeVisible();
       await search.fill('browser veg');
       await expect(coordinator.getByRole('button', { name: /Browser vegetables FR-/ })).toBeVisible();
+      await expect(button(coordinator, 'Next')).toBeEnabled();
+      const donationList = coordinator.locator('section[aria-labelledby="donation-list-heading"]');
+      const previous = button(coordinator, 'Previous');
+      await button(coordinator, 'Next').click();
+      await pageTwoStarted;
+      await expect(donationList).toHaveAttribute('aria-busy', 'true');
+      await expect(previous).toBeDisabled();
+      await expect(button(coordinator, 'Next')).toBeDisabled();
+      releasePageTwo();
+      await expect(donationList).toHaveAttribute('aria-busy', 'false');
+      await coordinator.unroute(/\/api\/donations\?/);
       await button(coordinator, 'Clear filters').click();
       await expect(search).toHaveValue('');
       await expect(search).toBeFocused();
