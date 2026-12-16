@@ -36,6 +36,7 @@ export default function DonationList({ workspace, status, setStatus, search, set
 
   const currentResponse = response?.query === query && response.workspace === workspace && response.retry === retry ? response : null;
   const result = currentResponse?.data;
+  const loading = currentResponse === null;
   const shown = result ?? (response?.filters === filters && response.workspace === workspace ? response.data : null);
   const matches = shown?.donations ?? [];
   const clearFilters = () => {
@@ -44,7 +45,7 @@ export default function DonationList({ workspace, status, setStatus, search, set
     requestAnimationFrame(() => searchInput.current?.focus());
   };
   return (
-    <section className="donations-panel" aria-labelledby="donation-list-heading">
+    <section className="donations-panel" aria-labelledby="donation-list-heading" aria-busy={loading}>
       <header className="list-heading">
         <div>
           <h2 id="donation-list-heading">{t(overview ? 'Recent donations' : 'All donations')}</h2>
@@ -99,10 +100,10 @@ export default function DonationList({ workspace, status, setStatus, search, set
       </div>}
       {shown?.pages > 1 && <div className="pagination">
         <button type="button" className="button secondary" onClick={() => { if (result) setPage(result.page - 1); }}
-          disabled={shown.page <= 1} aria-disabled={!result || undefined}>{t('Previous')}</button>
+          disabled={!result || shown.page <= 1}>{t('Previous')}</button>
         <span>{t('Page {current} of {pages}', { current: number(shown.page), pages: number(shown.pages) })}</span>
         <button type="button" className="button secondary" onClick={() => { if (result) setPage(result.page + 1); }}
-          disabled={shown.page >= shown.pages} aria-disabled={!result || undefined}>{t('Next')}</button>
+          disabled={!result || shown.page >= shown.pages}>{t('Next')}</button>
       </div>}
     </section>
   );
