@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Package, Search } from 'lucide-react';
 import { donationReference, relayRequest, statuses } from './relay-data';
 import { useLocale } from './RelayLocale';
@@ -10,11 +10,14 @@ function Status({ type }) {
 
 export default function DonationList({ workspace, status, setStatus, search, setSearch, onOpen, overview, receiver, reset }) {
   const { displayDate, number, qty, t } = useLocale();
-  const [page, setPage] = useState(1);
-  const [retry, setRetry] = useState(0);
-  const [response, setResponse] = useState(null);
   const term = search.trim();
   const filters = new URLSearchParams({ status, q: term }).toString();
+  const [pageState, setPageState] = useState({ filters, page: 1 });
+  const page = pageState.filters === filters ? pageState.page : 1;
+  const setPage = (nextPage) => setPageState({ filters, page: nextPage });
+  const [retry, setRetry] = useState(0);
+  const [response, setResponse] = useState(null);
+  const searchInput = useRef(null);
   const delay = term ? 180 : 0;
   const query = `page=${page}&${filters}`;
 
@@ -35,6 +38,11 @@ export default function DonationList({ workspace, status, setStatus, search, set
   const result = currentResponse?.data;
   const shown = result ?? (response?.filters === filters && response.workspace === workspace ? response.data : null);
   const matches = shown?.donations ?? [];
+  const clearFilters = () => {
+    setPage(1);
+    reset();
+    requestAnimationFrame(() => searchInput.current?.focus());
+  };
   return (
     <section className="donations-panel" aria-labelledby="donation-list-heading">
       <header className="list-heading">
@@ -47,7 +55,7 @@ export default function DonationList({ workspace, status, setStatus, search, set
           ) : !currentResponse ? t('Loading donations…') : ''}</p>
         </div>
         <div className="list-controls">
-          <label className="filter-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label={t('Search donations')}
+          <label className="filter-search"><Search size={17} aria-hidden="true" /><input ref={searchInput} type="search" aria-label={t('Search donations')}
             placeholder={t('Search donations')} maxLength={160} value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }} /></label>
           <select aria-label={t('Filter by status')} value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); }}>
             <option value="">{t('All statuses')}</option>
@@ -56,6 +64,7 @@ export default function DonationList({ workspace, status, setStatus, search, set
             ))}
             <option value="pending">{t('Has a delivery awaiting receipt')}</option>
           </select>
+          {(status || term) && <button type="button" className="button secondary" onClick={clearFilters}>{t('Clear filters')}</button>}
         </div>
       </header>
       {currentResponse?.error && <div className="donation-load-error error-note" role="alert">{t(currentResponse.error)}
@@ -87,7 +96,6 @@ export default function DonationList({ workspace, status, setStatus, search, set
       {result && !matches.length && <div className="empty-state">
         <Package size={25} aria-hidden="true" />
         <p>{t(result.total ? 'No donations match these filters.' : 'No donations are visible to your account yet.')}</p>
-        {result.total > 0 && <button type="button" className="button secondary" onClick={() => { setPage(1); reset(); }}>{t('Clear filters')}</button>}
       </div>}
       {shown?.pages > 1 && <div className="pagination">
         <button type="button" className="button secondary" onClick={() => { if (result) setPage(result.page - 1); }}

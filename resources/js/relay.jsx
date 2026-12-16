@@ -443,7 +443,7 @@ function Workspace({ data, refresh, onLogout }) {
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
             {view === 'overview' && <OperationsOverview counts={counts} data={data} navigate={navigate} onOpen={open} />}
-            <DonationList key={view + ':' + status} workspace={data} status={status} setStatus={setStatus} search={search}
+            <DonationList workspace={data} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}
         </div>
