@@ -75,7 +75,10 @@ export function ActionForm({ children, path, text, onSaved, method, idempotent =
   );
 }
 
-const donationFieldLabels = { product: 'Product', unit: 'Unit', offered_quantity: 'Offered quantity', pickup_date: 'Pickup date', pickup_address: 'Pickup address' };
+const donationFieldLabels = {
+  product: 'Product', unit: 'Unit', offered_quantity: 'Offered quantity', pickup_date: 'Pickup date',
+  best_before_date: 'Best-before date (optional)', pickup_address: 'Pickup address',
+};
 
 function DonationFields({ donation }) {
   const { t } = useLocale();
@@ -89,6 +92,9 @@ function DonationFields({ donation }) {
       </select></Field>
     </div>
     <Field label="Pickup date"><input name="pickup_date" defaultValue={donation?.requested_pickup_date} type="date" required /></Field>
+    <Field label="Best-before date (optional)">
+      <input name="best_before_date" defaultValue={donation?.best_before_date ?? ''} type="date" />
+    </Field>
     <Field label="Pickup address"><input name="pickup_address" defaultValue={donation?.pickup_address} required maxLength={255} /></Field>
   </>;
 }

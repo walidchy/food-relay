@@ -138,6 +138,7 @@ const french = {
   'Boxes': 'Cartons',
   'Items': 'Articles',
   'Pickup address': 'Adresse de collecte',
+  'Best-before date (optional)': 'Date de durabilité minimale (facultative)',
   '{quantity} allocated': 'Quantité attribuée · {quantity}',
   '{quantity} missing': 'Manquant · {quantity}',
   'Received': 'Reçu',
