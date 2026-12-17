@@ -64,6 +64,10 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
   const previousSession = await browser.newPage(context);
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca', dateStyle: 'short' })
     .format(Date.now() + 86_400_000);
+  const bestBefore = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca', dateStyle: 'short' })
+    .format(Date.now() + 8 * 86_400_000);
+  const updatedBestBefore = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca', dateStyle: 'short' })
+    .format(Date.now() + 9 * 86_400_000);
 
   try {
     await test.step('Recover from a missing page and see the workspace loading state', async () => {
@@ -145,6 +149,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await field(announce, 'Product').fill(product);
       await field(announce, 'Offered quantity').fill('50');
       await field(announce, 'Pickup date').fill(date);
+      await field(announce, 'Best-before date (optional)').fill(bestBefore);
       await field(announce, 'Pickup address').fill('Fictional pickup address');
       await button(announce, 'Announce donation').click();
       await expect(dialog(donor).getByRole('heading', { name: product, exact: true })).toBeVisible();
@@ -155,6 +160,12 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
 
       const detail = await openNotification(coordinator, 'Donation announced');
       await expect(detail.getByText('Updated Pickup address', { exact: true })).toBeVisible();
+      const donationEdit = await openForm(detail, 'Edit donation details');
+      const bestBeforeField = field(donationEdit, 'Best-before date (optional)');
+      await expect(bestBeforeField).toHaveValue(bestBefore);
+      await bestBeforeField.fill(updatedBestBefore);
+      await button(donationEdit, 'Save donation details').click();
+      await expect(detail.locator('.quantity-grid > div').filter({ hasText: 'Best-before date' }).locator('dd')).not.toBeEmpty();
       const schedule = await openForm(detail, 'Confirm pickup schedule');
       await field(schedule, 'Start time').fill('09:00');
       await field(schedule, 'End time').fill('10:30');
@@ -290,6 +301,7 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
 
     await test.step('Keep the section and status filter when reopening the workspace', async () => {
       await nav(coordinator, 'Donations').click();
+      await expect(coordinator.getByRole('button', { name: /Browser vegetables FR-/ })).toContainText('Best-before:');
       await field(coordinator, 'Filter by status').selectOption('closed');
       await expect(coordinator).toHaveURL(/view=donations&status=closed/);
       await coordinator.reload();

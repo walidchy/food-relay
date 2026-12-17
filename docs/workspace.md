@@ -18,6 +18,8 @@ A donor or coordinator can cancel a donation before collection and record a reas
 
 Before collection, use **Edit donation details** to update the product, unit, offered quantity or pickup information. Changing a confirmed pickup’s date or address requires the coordinator to confirm the schedule again. Coordinators can see the edited fields in the activity history.
 
+When announcing or editing a donation, donors can record the best-before date printed on the product packaging. Coordinators and receiving sites can view it on the donation record. This date is optional and does not replace checking the product label.
+
 ## Dispatch and confirm receipt
 
 Split a collection among the receiving sites and open **Dispatch** to confirm each departure. Dispatch cards include the site's address, contact and handoff instructions. Site members can see those details on their own deliveries. A coordinator can cancel a delivery before departure and make its quantity available again.

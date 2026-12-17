@@ -115,6 +115,8 @@ class DonationWorkflowTest extends TestCase
         $this->patchJson($path, $edit)->assertOk();
         $this->actingAs($this->coordinator)->getJson($path)->assertOk()->assertJsonPath('best_before_date', '2026-12-22')
             ->assertJsonPath('events.0.edited_fields', ['best_before_date']);
+        $this->getJson('/api/donations?q=Vegetables')->assertOk()
+            ->assertJsonPath('donations.0.best_before_date', '2026-12-22');
     }
 
     public function test_pre_collection_edits_keep_the_original_announcement_and_protect_the_pickup_plan(): void
