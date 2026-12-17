@@ -11,7 +11,7 @@ class Donation extends Model
 {
     protected $fillable = [
         'network_id', 'donor_id', 'request_id', 'product', 'unit', 'offered_quantity', 'collected_quantity',
-        'pickup_address', 'pickup_date', 'collected_at',
+        'pickup_address', 'pickup_date', 'best_before_date', 'collected_at',
         'scheduled_pickup_date', 'pickup_window_start', 'pickup_window_end', 'pickup_schedule_version',
         'cancelled_at', 'cancellation_note',
         'unallocated_accounted', 'collection_version', 'collection_correction_note', 'details_version',
@@ -23,6 +23,7 @@ class Donation extends Model
             'donor_id' => 'integer',
             'offered_quantity' => 'integer',
             'collected_quantity' => 'integer',
+            'best_before_date' => 'date:Y-m-d',
             'collected_at' => 'datetime',
             'pickup_schedule_version' => 'integer',
             'cancelled_at' => 'datetime',
