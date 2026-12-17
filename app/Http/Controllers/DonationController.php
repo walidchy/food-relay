@@ -23,6 +23,7 @@ class DonationController extends Controller
         'unit' => ['required', 'in:crates,kg,boxes,items'],
         'offered_quantity' => ['required', 'integer', 'between:1,1000000'],
         'pickup_date' => ['required', 'date_format:Y-m-d'],
+        'best_before_date' => ['nullable', 'date_format:Y-m-d'],
         'pickup_address' => ['required', 'string', 'max:255'],
     ];
 
@@ -170,7 +171,7 @@ class DonationController extends Controller
         DB::transaction(function () use ($request, $organization, $id, $data, $definition) {
             $donation = $this->lockDonation($organization, $id);
             abort_if($donation->collected_quantity !== null || $donation->cancelled_at !== null, 409, __('relay.donation_edit_unavailable'));
-            $previous = $donation->only(array_keys(self::DONATION_RULES));
+            $previous = $this->donationDefinition($donation->only(array_keys(self::DONATION_RULES)));
             if ($previous === $definition) {
                 return;
             }
@@ -201,8 +202,12 @@ class DonationController extends Controller
     private function donationDefinition(array $fields): array
     {
         $fields['offered_quantity'] = (int) $fields['offered_quantity'];
+        $fields['best_before_date'] = $fields['best_before_date'] ?? null;
 
-        return Arr::only($fields, array_keys(self::DONATION_RULES));
+        return array_replace(
+            array_fill_keys(array_keys(self::DONATION_RULES), null),
+            Arr::only($fields, array_keys(self::DONATION_RULES)),
+        );
     }
 
     private function originalAnnouncement(Donation $donation): array
@@ -211,10 +216,12 @@ class DonationController extends Controller
             $firstEdit = DB::table('donation_events')->where('donation_id', $donation->id)
                 ->where('action', 'donation_edited')->oldest('id')->value('details');
 
-            return json_decode($firstEdit, true, flags: JSON_THROW_ON_ERROR)['previous'];
+            $previous = json_decode($firstEdit, true, flags: JSON_THROW_ON_ERROR)['previous'];
+
+            return $this->donationDefinition($previous);
         }
 
-        return $donation->only(array_keys(self::DONATION_RULES));
+        return $this->donationDefinition($donation->only(array_keys(self::DONATION_RULES)));
     }
 
     public function schedulePickup(Request $request, int $id): JsonResponse

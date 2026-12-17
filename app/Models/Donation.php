@@ -23,7 +23,6 @@ class Donation extends Model
             'donor_id' => 'integer',
             'offered_quantity' => 'integer',
             'collected_quantity' => 'integer',
-            'best_before_date' => 'date:Y-m-d',
             'collected_at' => 'datetime',
             'pickup_schedule_version' => 'integer',
             'cancelled_at' => 'datetime',
@@ -78,7 +77,7 @@ class Donation extends Model
     {
         $receiver = $organization->kind === 'receiver';
         $totals = $this->totals($receiver ? $organization->id : null);
-        $result = $this->only(['id', 'product', 'unit', 'offered_quantity', 'collected_quantity']) + [
+        $result = $this->only(['id', 'product', 'unit', 'offered_quantity', 'collected_quantity', 'best_before_date']) + [
             'pickup_date' => $this->pickupPlan()['date'],
             'donor' => $this->donor->name,
         ];
