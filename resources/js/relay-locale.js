@@ -139,6 +139,8 @@ const french = {
   'Items': 'Articles',
   'Pickup address': 'Adresse de collecte',
   'Best-before date (optional)': 'Date de durabilité minimale (facultative)',
+  'Best-before date': 'Date de durabilité minimale',
+  'Best-before: {date}': 'À consommer de préférence avant le {date}',
   '{quantity} allocated': 'Quantité attribuée · {quantity}',
   '{quantity} missing': 'Manquant · {quantity}',
   'Received': 'Reçu',

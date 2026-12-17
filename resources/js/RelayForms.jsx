@@ -331,6 +331,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
         </ActionForm>
       </details>}
       <dl className="quantity-grid">
+        {d.best_before_date && <div><dt>{t('Best-before date')}</dt><dd>{displayDate(d.best_before_date)}</dd></div>}
         {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
         {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
         {d.unassigned > 0 && <div><dt>{t('Unallocated')}</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}

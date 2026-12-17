@@ -82,7 +82,9 @@ export default function DonationList({ workspace, status, setStatus, search, set
               <tr key={d.id} role="row">
                 <td role="cell" data-label={t('Donation')}><button type="button" className="donation-link" onClick={() => onOpen(d.id)}>
                   <span className="product-icon"><Package size={18} aria-hidden="true" /></span>
-                  <span><strong>{d.product}</strong><small>{donationReference(d.id)}</small></span>
+                  <span><strong>{d.product}</strong><small>{donationReference(d.id)}</small>
+                    {d.best_before_date && <small>{t('Best-before: {date}', { date: displayDate(d.best_before_date) })}</small>}
+                  </span>
                 </button></td>
                 <td role="cell" data-label={t('Donor')}>{d.donor}</td>
                 <td role="cell" data-label={t('Pickup date')}>{displayDate(d.pickup_date)}</td>
