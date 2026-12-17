@@ -97,6 +97,26 @@ class DonationWorkflowTest extends TestCase
             ->assertJsonPath('received', 38)->assertJsonPath('events.0.action', 'resolved')->assertJsonCount(9, 'events');
     }
 
+    public function test_best_before_date_is_optional_validated_and_preserved_in_donation_edits(): void
+    {
+        $this->actingAs($this->donor)->postJson('/api/donations', $this->announcement([
+            'best_before_date' => 'not-a-date',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('best_before_date');
+
+        $announcement = $this->announcement(['best_before_date' => '2026-12-20']);
+        $id = $this->postJson('/api/donations', $announcement)->assertCreated()->json('id');
+        $path = "/api/donations/{$id}";
+
+        $this->getJson($path)->assertOk()->assertJsonPath('best_before_date', '2026-12-20');
+        $this->getJson('/api/workspace')->assertOk()
+            ->assertJsonPath('donations.0.best_before_date', '2026-12-20');
+
+        $edit = array_replace($announcement, ['best_before_date' => '2026-12-22', 'version' => 0]);
+        $this->patchJson($path, $edit)->assertOk();
+        $this->actingAs($this->coordinator)->getJson($path)->assertOk()->assertJsonPath('best_before_date', '2026-12-22')
+            ->assertJsonPath('events.0.edited_fields', ['best_before_date']);
+    }
+
     public function test_pre_collection_edits_keep_the_original_announcement_and_protect_the_pickup_plan(): void
     {
         $this->travelTo(Carbon::parse('2026-12-15 10:00:00', 'UTC'));
