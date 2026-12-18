@@ -4,7 +4,7 @@ Use Docker Compose for the [demo setup](../README.md#run-the-demo), or run Larav
 
 ## Run without Docker
 
-Create a PostgreSQL database and a user that can create its tables. Configure the database settings in `.env`.
+Create a PostgreSQL database and a user that can create its tables. The template uses `food_relay` for both names. Start with a fresh checkout.
 
 ```sh
 git clone https://github.com/walidchy/food-relay.git
@@ -12,13 +12,18 @@ cd food-relay
 composer install
 npm ci
 cp .env.example .env
+```
+
+On PowerShell, use `Copy-Item .env.example .env` in place of `cp`. In `.env`, set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` to match your local database. Keep that file private. Then run the following in the same directory.
+
+```sh
 php artisan key:generate
 php artisan migrate
 npm run build
 php artisan serve --host=127.0.0.1
 ```
 
-On PowerShell, use `Copy-Item .env.example .env`. Open <http://127.0.0.1:8000>. For sample data, set `FOOD_RELAY_DEMO=true` and a `FOOD_RELAY_DEMO_PASSWORD` of 12 to 72 bytes before running `php artisan db:seed`. The [workspace guide](workspace.md#try-the-sample-records) lists the demo accounts and exercises.
+Open <http://127.0.0.1:8000>. For sample data, set `FOOD_RELAY_DEMO=true` and a `FOOD_RELAY_DEMO_PASSWORD` of 12 to 72 bytes before running `php artisan db:seed`. The [workspace guide](workspace.md#try-the-sample-records) lists the demo accounts and exercises.
 
 ## Start with an empty network
 
