@@ -8,9 +8,15 @@ Food Relay helps local food rescue organizations track donations from pickup to 
 
 ![Food Relay coordinator dashboard showing donation totals, urgent work, today’s pickups and recent donations from the fictional demo](docs/images/workspace.jpg)
 
+## Choose a setup
+
+- For a local demo with fictional records, use the Compose steps below.
+- For development with PHP and PostgreSQL already installed, follow [the native setup](docs/development.md#run-without-docker).
+- For a private network, follow [the deployment guide](deploy/README.md). Keep the demo seeder disabled.
+
 ## Run the demo
 
-Use Docker with Compose. Clone the repository, copy the environment template and generate values for `APP_KEY` and `DB_PASSWORD`.
+Start Docker and check that `docker compose version` works. Clone the repository, copy the environment template and generate values for `APP_KEY` and `DB_PASSWORD`.
 
 ```sh
 git clone https://github.com/walidchy/food-relay.git
