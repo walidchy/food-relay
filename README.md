@@ -41,6 +41,12 @@ docker compose exec app php artisan db:seed
 
 Open <http://127.0.0.1:8000> and sign in as `coordinator@example.test` with your demo password. The demo contains fictional data. The [sample exercises](docs/workspace.md#try-the-sample-records) cover pickups, dispatch and shortage resolution.
 
+## Check the web client
+
+With Node.js and npm installed, run `npm ci`, `npm run lint` and `npm run build` from the repository root. Those commands check the client assets. The [CI workflow](.github/workflows/ci.yml) also runs Laravel and browser tests with separate database setup. Use fictional records for receipt exercises.
+
+[Delivery discrepancy](https://walidchyboub.com/projects/food-relay/#screen/5)
+
 ## Documentation
 
 | Guide | Use it to |
