@@ -8,6 +8,12 @@ Food Relay helps local food rescue organizations track donations from pickup to 
 
 ![Food Relay coordinator dashboard showing donation totals, urgent work, today’s pickups and recent donations from the fictional demo](docs/images/workspace.jpg)
 
+## Reconcile a delivery
+
+Follow a fictional collection from the pickup planner to dispatch. Compare the receiving site’s confirmation with the dispatched quantity before resolving the discrepancy.
+
+![Partial delivery in the reconciliation queue](docs/screenshots/discrepancies.webp)
+
 ## Choose a setup
 
 - For a local demo with fictional records, use the Compose steps below.
