@@ -36,10 +36,12 @@ function UnitTotals({ units }) {
       {units.map(({ unit, offered, collected, received, unresolved, unallocated_accounted: accounted }) => (
         <li key={unit}>
           <h3>{t(unitNames[unit])}</h3>
+          <dl className="report-funnel">
+            {[['Offered', offered], ['Collected', collected], ['Received', received]].map(([label, value]) => (
+              <div key={label} className={'bar-' + label.toLowerCase()}><dt>{t(label)}</dt><dd>{number(value)}</dd><i aria-hidden="true" style={{ '--share': value / Math.max(offered, collected, 1) }} /></div>
+            ))}
+          </dl>
           <dl className="report-facts">
-            <div><dt>{t('Offered')}</dt><dd>{number(offered)}</dd></div>
-            <div><dt>{t('Collected')}</dt><dd>{number(collected)}</dd></div>
-            <div><dt>{t('Received')}</dt><dd>{number(received)}</dd></div>
             <div><dt>{t('Unresolved quantity')}</dt><dd>{number(unresolved)}</dd></div>
             {accounted > 0 && <div><dt>{t('Unallocated food accounted for')}</dt><dd>{number(accounted)}</dd></div>}
           </dl>
@@ -50,7 +52,7 @@ function UnitTotals({ units }) {
 }
 
 function QuantityTrend({ units, trend, interval }) {
-  const { t, qty, displayDate, displayMonth } = useLocale();
+  const { t, qty, number, displayDate, displayMonth } = useLocale();
   const [preference, setPreference] = useState('');
   const unit = units.some((item) => item.unit === preference) ? preference : units[0]?.unit;
   const amounts = trend[unit] ?? [];
@@ -64,20 +66,16 @@ function QuantityTrend({ units, trend, interval }) {
     </div>
     {amounts.some((row) => row.collected || row.received) ? <>
       <p>{t('Quantities are grouped by pickup date.')}</p>
+      <p className="report-legend">{['Collected', 'Received'].map(label => <span key={label} className={'bar-' + label.toLowerCase()}><i aria-hidden="true" />{t(label)}</span>)}</p>
       <ol className="report-chart">
         {amounts.map(({ date, collected, received }) => (
           <li key={date}>
             <h3>{interval === 'week' ? t('Week of {date}', { date: displayDate(date) }) : displayMonth(date)}</h3>
             <dl>
               {[['Collected', collected], ['Received', received]].map(([label, value]) => (
-                <div className={'report-chart-row report-chart-' + label.toLowerCase()} key={label}>
-                  <dt>{t(label)}</dt>
-                  <dd>
-                    <span className="report-chart-track" aria-hidden="true">
-                      <span style={{ width: (value / scale * 100) + '%' }} />
-                    </span>
-                    <span>{qty(value, unit)}</span>
-                  </dd>
+                <div className={'report-chart-row bar-' + label.toLowerCase()} key={label}>
+                  <dt className="sr-only">{t(label)}</dt>
+                  <dd title={qty(value, unit)}><span>{number(value)}</span><i aria-hidden="true" style={{ '--share': value / scale }} /></dd>
                 </div>
               ))}
             </dl>
