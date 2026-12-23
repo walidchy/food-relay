@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#2c1338">
+    <meta name="description" content="Food Relay follows every food donation from the donor to the kitchen that receives it.">
     <title>Food Relay</title>
+    @include('partials.relay-icons')
     @include('partials.relay-state-styles')
     <style>body { margin: 0; }</style>
     @viteReactRefresh
@@ -15,7 +18,7 @@
     <div id="app" data-demo="{{ app()->isLocal() && config('relay.demo') ? 'true' : 'false' }}">
         <main class="relay-state">
             <div class="relay-state-card">
-                <p class="relay-state-brand">Food Relay</p>
+                <p class="relay-state-brand">@include('partials.relay-mark')Food Relay</p>
                 <div class="relay-boot-loading">
                     <h1><span role="status">{{ __('relay.opening_workspace') }}</span></h1>
                     <div class="relay-state-progress" aria-hidden="true"></div>
