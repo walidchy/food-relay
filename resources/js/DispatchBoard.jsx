@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, Truck } from 'lucide-react';
+import CrateLabel, { Journey } from './CrateLabel';
 import QueueControls from './QueueControls';
 import { DispatchControl, ReceiptControl, ReceiptFollowUpControl } from './RelayForms';
 import PartnerContact from './PartnerContact';
@@ -36,12 +37,11 @@ export default function DispatchBoard({ deliveries, stage, setStage, receiptWind
         const path = '/api/donations/' + delivery.donation_id + '/allocations/' + delivery.id;
         const followUp = delivery.follow_up;
         return <article className="dispatch-card" key={delivery.id}>
-          <div className="delivery-header">
-            <div><h2>{delivery.product}</h2><p>{donationReference(delivery.donation_id)}</p></div>
-            <span className={'status status-' + (ready ? 'ready_dispatch' : delivery.receipt_overdue ? 'shortage' : 'in_transit')}>
+          <CrateLabel product={delivery.product} detail={donationReference(delivery.donation_id)}
+            status={<span className={'status status-' + (ready ? 'ready_dispatch' : delivery.receipt_overdue ? 'overdue' : 'in_transit')}>
               {t(ready ? 'Awaiting dispatch' : delivery.receipt_overdue ? 'Receipt overdue' : 'Awaiting receipt')}
-            </span>
-          </div>
+            </span>} />
+          <Journey from={delivery.dispatched_at} until={delivery.receipt_due_at} waiting={ready} late={delivery.receipt_overdue} />
           <dl className="dispatch-facts">
             <div><dt>{t('Receiving site')}</dt><dd>{delivery.receiver}</dd></div>
             <div><dt>{t('Quantity')}</dt><dd>{qty(delivery.quantity, delivery.unit)}</dd></div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Package, Search } from 'lucide-react';
+import Produce from './Produce';
 import { donationReference, relayRequest, statuses } from './relay-data';
 import { useLocale } from './RelayLocale';
 
@@ -81,7 +82,7 @@ export default function DonationList({ workspace, status, setStatus, search, set
             {matches.map((d) => (
               <tr key={d.id} role="row">
                 <td role="cell" data-label={t('Donation')}><button type="button" className="donation-link" onClick={() => onOpen(d.id)}>
-                  <span className="product-icon"><Package size={18} aria-hidden="true" /></span>
+                  <Produce product={d.product} size={46} />
                   <span><strong>{d.product}</strong><small>{donationReference(d.id)}</small>
                     {d.best_before_date && <small>{t('Best-before: {date}', { date: displayDate(d.best_before_date) })}</small>}
                   </span>
