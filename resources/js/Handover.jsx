@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, CalendarClock, CircleAlert, Clock3, Printer } from 'lucide-react';
+import Produce from './Produce';
 import QueueControls from './QueueControls';
 import { useLocale } from './RelayLocale';
 import { donationReference, pickupWindow } from './relay-data';
@@ -70,6 +71,7 @@ export default function Handover({ data, stage, setStage, onOpen, onRefresh }) {
     {visible.map(({ id, name, tasks, icon: Icon }) => <section key={id} className={'handover-group ' + id}>
       <h2><Icon size={18} aria-hidden="true" />{t(name)} <span>{number(tasks.length)}</span></h2>
       {tasks.map(task => <button className="handover-task" type="button" key={task.key} onClick={() => onOpen(task.donation)}>
+        <Produce product={task.product} size={42} />
         <span><strong>{task.product}</strong>{donationReference(task.donation)} · {task.partner}</span>
         <span><strong>{t(task.action)}</strong>{qty(task.quantity, task.unit)}</span>
         <span>
