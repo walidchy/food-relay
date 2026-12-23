@@ -5,6 +5,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Also packages that come with others, where most security updates are.
+    allow:
+      - dependency-type: all
     groups:
       backend:
         patterns: ['*']
