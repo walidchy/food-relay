@@ -2,7 +2,7 @@
 
 Food Relay tracks one product and one unit per donation. A donation closes when all collected units have an outcome and every assigned delivery has a receipt.
 
-The coordinator overview links to outstanding collections, dispatches and receipts. **Needs attention** highlights overdue work and discrepancies. **Today’s pickups** links directly to each donation and the filtered pickup planner.
+The coordinator overview is a street with four stops: the donor's stall, the sorting room, the van and the kitchen. Each sign counts what waits at that stop and opens its queue. The crates in front of it are donations: select one to open its record. A red mark means that it is late. **Needs attention** highlights overdue work and discrepancies. **Today’s pickups** links directly to each donation and the filtered pickup planner.
 
 | Role | What members can do |
 | --- | --- |
@@ -57,4 +57,4 @@ All demo records are fictional. Use the password set in [the demo setup](../READ
 | **Baguettes** | Open **Follow-ups due** on the overview. Read the last note and schedule a new check. Sign in as `receiver@example.test` to record receipt. |
 | **Carrots** | As the coordinator, allocate 10 kg to Centre Al Amal if no delivery exists, then confirm departure in **Dispatch**. Sign in as `receiver-two@example.test` to record receipt. |
 
-The demo also includes `receiver@example.test` for Maison Solidaire.
+The demo also holds four weeks of finished deliveries for **Reports**. `receiver@example.test` belongs to Maison Solidaire, `receiver-two@example.test` to Centre Al Amal and `receiver-three@example.test` to Cantine des Écoles.
