@@ -287,6 +287,7 @@ const french = {
   'No deliveries are awaiting receipt.': 'Aucune livraison en attente de réception.',
   'View donation': 'Voir le don',
   'Dispatched {date}': 'Expédiée le {date}',
+  'Dispatched': 'Expédié',
   'Confirm departure': 'Confirmer le départ',
   'Handoff note (optional)': 'Note de remise (facultative)',
   'Cancel delivery': 'Annuler la livraison',
