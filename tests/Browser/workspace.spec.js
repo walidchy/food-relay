@@ -174,6 +174,12 @@ test('a new workspace can onboard partners and reconcile a donation', async ({ b
       await button(detail, 'Close dialog').click();
       await nav(coordinator, 'Overview').click();
       await expect(coordinator.getByRole('heading', { name: 'Upcoming pickups (1)' })).toBeVisible();
+      const street = coordinator.getByRole('region', { name: 'Donation totals' });
+      await expect(button(street, '1 Awaiting collection')).toBeVisible();
+      await button(street, 'Open ' + product).click();
+      await expect(dialog(coordinator).getByRole('heading', { name: product, exact: true })).toBeVisible();
+      await expect(dialog(coordinator).locator('.detail-steps [aria-current=step]')).toHaveText('Collected');
+      await button(dialog(coordinator), 'Close dialog').click();
       await button(coordinator, 'View all upcoming').click();
       await expect(coordinator).toHaveURL(/view=pickups&status=upcoming/);
       await expect(coordinator.getByRole('article').filter({ hasText: product })).toBeVisible();
