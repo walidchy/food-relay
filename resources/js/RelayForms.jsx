@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, Check, Clock3, MapPin, Package, Pencil, X } from 'lucide-react';
+import { ArrowRight, Ban, Boxes, CalendarCheck, Check, CircleAlert, ClipboardCheck, HandHeart, MapPin, PackageCheck, PackageOpen, Pencil, Phone, Truck, X } from 'lucide-react';
+import Produce, { paperFor } from './Produce';
 import { actions, donationReference, pickupWindow, relayRequest, resolutions, statuses } from './relay-data';
 import { useLocale } from './RelayLocale';
 import PartnerContact from './PartnerContact';
@@ -299,6 +300,34 @@ function PickupDetails({ donation, canSchedule, today, timezone, onSaved }) {
   </div>;
 }
 
+const steps = [
+  { label: 'Announced', icon: HandHeart }, { label: 'Collected', icon: PackageOpen }, { label: 'Dispatched', icon: Truck }, { label: 'Received', icon: PackageCheck },
+];
+/** How far a donation has come. The first step that is not finished is the one to work on. */
+function DonationSteps({ donation }) {
+  const { t } = useLocale();
+  const { collected_quantity: collected, allocations = [], status, cancelled_at: cancelled } = donation;
+  if (cancelled) return null;
+  const sent = allocations.filter(item => !item.cancelled_at);
+  const finished = status === 'closed' ? 4 : collected == null && !['in_transit', 'ready_dispatch', 'shortage'].includes(status) ? 1
+    : status === 'in_transit' ? 3 : status === 'shortage' || (sent.length > 0 && sent.every(item => item.received_quantity != null)) ? 3 : 2;
+  return <ol className="detail-steps">{steps.map(({ label, icon: Icon }, index) => (
+    <li key={label} className={index < finished ? 'done' : index === finished ? 'current' : ''} aria-current={index === finished ? 'step' : undefined}>
+      <i>{index < finished ? <Check size={18} aria-hidden="true" /> : <Icon size={18} aria-hidden="true" />}</i>{t(label)}
+    </li>
+  ))}</ol>;
+}
+
+function Amount({ label, value, of, unit, bar }) {
+  const { t, qty } = useLocale();
+  return <div className={bar}><dt>{t(label)}</dt><dd>{qty(value, unit)}</dd><i aria-hidden="true" style={{ '--share': of ? Math.min(1, (value ?? 0) / of) : 0 }} /></div>;
+}
+
+const eventIcons = {
+  announced: HandHeart, donation_edited: Pencil, pickup_scheduled: CalendarCheck, collected: PackageOpen, allocated: Boxes, dispatched: Truck,
+  receipt_followed_up: Phone, cancelled: Ban, donation_cancelled: Ban, received: PackageCheck, resolution_recorded: ClipboardCheck, resolved: Check, unallocated_accounted: ClipboardCheck,
+};
+
 export function DonationDetails({ donation, role, partners, pickupToday, pickupTimezone, receiptWindowHours, toolbar, onSaved }) {
   const { t, qty, displayDate } = useLocale();
   const d = donation;
@@ -306,10 +335,11 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
   const coordinator = role === 'coordinator';
   const canEdit = role !== 'receiver' && d.collected_quantity == null && !d.cancelled_at;
   const receivers = partners.filter((partner) => partner.kind === 'receiver');
+  const most = Math.max(d.offered_quantity ?? 0, d.collected_quantity ?? 0, d.assigned ?? 0);
   return (
     <div className="donation-detail">
-      <div className="detail-overview">
-        <div className="detail-identity"><span className="overview-row-icon mint"><Package size={19} aria-hidden="true" /></span>
+      <div className="detail-overview" style={{ '--paper': paperFor(d.product) }}>
+        <div className="detail-identity"><Produce product={d.product} size={72} />
           <div><strong>{donationReference(d.id)}</strong>
             <p>{d.donor}{!d.pickup && <> <span aria-hidden="true">·</span> {displayDate(d.pickup_date)}</>}</p>
           </div>
@@ -318,6 +348,7 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
         {d.pickup_address && <p className="pickup-address"><MapPin size={16} aria-hidden="true" />{d.pickup_address}</p>}
         {toolbar}
       </div>
+      <DonationSteps donation={d} />
       <PartnerContact contact={d.donor_contact} showAddress={false} />
       {d.cancelled_at && <p className="cancellation-notice">{t('Donation canceled')} · {d.cancellation_note}</p>}
       {d.pickup && <PickupDetails donation={d} canSchedule={coordinator && d.collected_quantity == null && !d.cancelled_at}
@@ -332,14 +363,14 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
       </details>}
       <dl className="quantity-grid">
         {d.best_before_date && <div><dt>{t('Best-before date')}</dt><dd>{displayDate(d.best_before_date)}</dd></div>}
-        {role !== 'receiver' && <div><dt>{t('Offered')}</dt><dd>{qty(d.offered_quantity, d.unit)}</dd></div>}
-        {role !== 'receiver' && <div><dt>{t('Collected')}</dt><dd>{qty(d.collected_quantity, d.unit)}</dd></div>}
-        {d.unassigned > 0 && <div><dt>{t('Unallocated')}</dt><dd>{qty(d.unassigned, d.unit)}</dd></div>}
-        {d.unallocated_accounted > 0 && <div><dt>{t('Unallocated food accounted for')}</dt><dd>{qty(d.unallocated_accounted, d.unit)}</dd></div>}
-        <div><dt>{t('Allocated')}</dt><dd>{qty(d.assigned, d.unit)}</dd></div>
-        <div><dt>{t('Received')}</dt><dd>{qty(d.received, d.unit)}</dd></div>
+        {role !== 'receiver' && <Amount label="Offered" value={d.offered_quantity} of={most} unit={d.unit} bar="bar-offered" />}
+        {role !== 'receiver' && <Amount label="Collected" value={d.collected_quantity} of={most} unit={d.unit} bar="bar-collected" />}
+        {d.unassigned > 0 && <Amount label="Unallocated" value={d.unassigned} of={most} unit={d.unit} bar="bar-open" />}
+        {d.unallocated_accounted > 0 && <Amount label="Unallocated food accounted for" value={d.unallocated_accounted} of={most} unit={d.unit} bar="bar-offered" />}
+        <Amount label="Allocated" value={d.assigned} of={most} unit={d.unit} bar="bar-collected" />
+        <Amount label="Received" value={d.received} of={most} unit={d.unit} bar="bar-received" />
       </dl>
-      {d.shortage > 0 && <p className="discrepancy-note">{t('{quantity} remain unresolved.', { quantity: qty(d.shortage, d.unit) })}</p>}
+      {d.shortage > 0 && <p className="discrepancy-note"><CircleAlert size={18} aria-hidden="true" /> {t('{quantity} remain unresolved.', { quantity: qty(d.shortage, d.unit) })}</p>}
       {coordinator && d.collected_quantity == null && !d.cancelled_at && (
         <section className="detail-section"><h3>{t('Confirm collection')}</h3>
           <ActionForm path={path + '/collect'} text="Confirm collection" onSaved={onSaved}>
@@ -380,8 +411,8 @@ export function DonationDetails({ donation, role, partners, pickupToday, pickupT
       </section>}
       {d.events.length > 0 && <section className="detail-section">
         <h3>{t('Activity history')}</h3>
-        <ol className="history">{d.events.map((event, index) => <li key={event.id}>
-          {index === 0 ? <Check aria-hidden="true" size={17} /> : <Clock3 aria-hidden="true" size={17} />}
+        <ol className="history">{d.events.map((event) => <li key={event.id}>
+          {React.createElement(eventIcons[event.action] ?? Pencil, { 'aria-hidden': true, size: 17 })}
           <div><strong>{t(actions[event.action])}{event.quantity != null && event.previous_quantity == null && ' · ' + qty(event.quantity, d.unit)}
             {event.outcome && ' · ' + t(resolutions[event.outcome])}</strong>
             {event.pickup && <p>{displayDate(event.pickup.date)}{pickupWindow(event.pickup) && ' · ' + pickupWindow(event.pickup)}</p>}
