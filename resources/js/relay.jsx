@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowRight, Bell, Building2, CalendarDays, ChartColumnIncreasing, ClipboardList, CircleAlert, CircleCheck,
-  LayoutDashboard, Link, LogOut, Menu, Package, PackageOpen, Plus, RefreshCw, Settings2, Sprout, Truck, UsersRound, X,
+  LayoutDashboard, Link, LogOut, Menu, Package, PackageOpen, Plus, RefreshCw, Settings2, Truck, UsersRound, X,
 } from 'lucide-react';
 import { demo, relayRequest, roleNames, statuses } from './relay-data';
 import { ActionForm, DonationDetails, Field, NewDonation, RelayDialog } from './RelayForms';
@@ -12,12 +12,16 @@ import Handover from './Handover';
 import PickupBoard from './PickupBoard';
 import ReportPanel from './ReportPanel';
 import NotificationPanel from './NotificationPanel';
-import OperationsOverview, { OverviewHeading } from './OperationsOverview';
+import OperationsOverview, { OverviewHeading, OverviewStreet } from './OperationsOverview';
 import DonationList from './DonationList';
 import useNotificationCount from './useNotificationCount';
 import TeamBoard from './TeamBoard';
 import InviteEntry from './InviteEntry';
+import Brand, { Mark } from './Brand';
+import { Place, StreetScene } from './Street';
 import { LanguagePicker, RelayLocale, useLocale } from './RelayLocale';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '@fontsource-variable/instrument-sans/wght.css';
 import '../css/relay.css';
 
 const app = document.getElementById('app');
@@ -93,10 +97,6 @@ function workspaceUrl(view, status = '') {
   return url;
 }
 
-function Brand() {
-  return <div className="brand"><span className="brand-mark"><Sprout aria-hidden="true" size={23} /></span>Food Relay</div>;
-}
-
 function Login({ onLoggedIn, notice }) {
   const { t } = useLocale();
   const [email, setEmail] = useState('');
@@ -119,18 +119,18 @@ function Login({ onLoggedIn, notice }) {
   };
   return (
     <main className="login-layout">
-      <section className="login-brand">
+      <StreetScene className="login-brand">
         <Brand />
-        <div>
+        <div className="login-words">
           <h1>{t('Track every food donation')}</h1>
           <p>{t('Coordinate collections, handoffs and receipts across your local network.')}</p>
         </div>
-        <div className="login-flow">
-          <span><Package size={18} aria-hidden="true" /> {t('Collection')}</span><ArrowRight size={16} aria-hidden="true" />
-          <span><Truck size={18} aria-hidden="true" /> {t('Delivery')}</span><ArrowRight size={16} aria-hidden="true" />
-          <span><CircleCheck size={18} aria-hidden="true" /> {t('Receipt')}</span>
-        </div>
-      </section>
+        <ol className="login-flow">
+          <li><Place name="stall" /><span><Package size={18} aria-hidden="true" /> {t('Collection')}</span></li>
+          <li><Place name="van" moving /><span><Truck size={18} aria-hidden="true" /> {t('Delivery')}</span></li>
+          <li><Place name="kitchen" /><span><CircleCheck size={18} aria-hidden="true" /> {t('Receipt')}</span></li>
+        </ol>
+      </StreetScene>
       <section className="login-side">
         <div className="login-panel">
           <LanguagePicker className="login-language" />
@@ -418,7 +418,10 @@ function Workspace({ data, refresh, onLogout }) {
         </div>
         <div className="content-body">
           {view === 'overview' ? <OverviewHeading title={title} description={description} date={pickupToday} onRefresh={refresh}
-            onCreate={user.role === 'receiver' ? null : () => setNewDonation(true)} /> : <header className="page-heading">
+            total={data.dashboard.donations} onTotal={() => navigate('donations')}
+            onCreate={user.role === 'receiver' ? null : () => setNewDonation(true)}>
+            <OverviewStreet data={data} counts={counts} navigate={navigate} onOpen={open} />
+          </OverviewHeading> : <header className="page-heading">
             <div>
               <h1>{t(title)}</h1>
               <p>{t(description)}</p>
@@ -442,7 +445,7 @@ function Workspace({ data, refresh, onLogout }) {
           ) : view === 'account' ? (
             <AccountPanel user={user} onPasswordChanged={() => setMessage('Password updated.')} />
           ) : <>
-            {view === 'overview' && <OperationsOverview counts={counts} data={data} navigate={navigate} onOpen={open} />}
+            {view === 'overview' && coordinator && <OperationsOverview counts={counts} data={data} navigate={navigate} onOpen={open} />}
             <DonationList workspace={data} status={status} setStatus={setStatus} search={search}
               setSearch={setSearch} onOpen={open} overview={view === 'overview'} receiver={user.role === 'receiver'} reset={reset} />
           </>}
@@ -540,7 +543,7 @@ function App() {
 
   if (loading || error) return <main className="relay-state">
     <div className="relay-state-card">
-      <p className="relay-state-brand">Food Relay</p>
+      <p className="relay-state-brand"><Mark size={34} />Food Relay</p>
       {loading ? <>
         <h1><span role="status">{t('Opening workspace…')}</span></h1>
         <div className="relay-state-progress" aria-hidden="true" />
