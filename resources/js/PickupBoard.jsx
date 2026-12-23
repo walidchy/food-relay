@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowRight, CalendarDays } from 'lucide-react';
+import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
+import CrateLabel from './CrateLabel';
 import QueueControls from './QueueControls';
 import PartnerContact from './PartnerContact';
 import { useLocale } from './RelayLocale';
@@ -24,16 +25,14 @@ export default function PickupBoard({ pickups, timezone, stage, setStage, onOpen
     </div> : <div className="dispatch-grid">
       {visible.map(({ id, product, donor, donor_contact: contact, pickup_address: address, offered_quantity: quantity, unit, pickup, phase }) => (
         <article className="dispatch-card" key={id}>
-          <div className="delivery-header">
-            <div><h2>{product}</h2><p>{donationReference(id)} · {donor}</p></div>
-            <span className={'status status-' + (phase === 'overdue' ? 'shortage' : 'ready_dispatch')}>{t(phases[phase])}</span>
-          </div>
+          <CrateLabel product={product} detail={donationReference(id) + ' · ' + donor}
+            status={<span className={'status status-' + ({ overdue: 'overdue', today: 'ready', upcoming: 'ready_dispatch' }[phase])}>{t(phases[phase])}</span>} />
           <dl className="dispatch-facts">
             <div><dt>{t(pickup.confirmed ? 'Scheduled pickup' : 'Requested date')}</dt><dd>{displayDate(pickup.date)}</dd></div>
             <div><dt>{t('Pickup window')}</dt><dd>{pickupWindow(pickup) || t('No time window')}</dd></div>
             <div><dt>{t('Offered quantity')}</dt><dd>{qty(quantity, unit)}</dd></div>
           </dl>
-          <p className="pickup-card-address">{address}</p>
+          <p className="pickup-card-address"><MapPin size={16} aria-hidden="true" />{address}</p>
           <PartnerContact contact={contact} showAddress={false} />
           <button type="button" className="button secondary" onClick={() => onOpen(id)}>
             {t('View donation')}<ArrowRight size={16} aria-hidden="true" />
