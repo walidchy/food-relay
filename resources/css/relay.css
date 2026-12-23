@@ -90,8 +90,8 @@ p { color: var(--muted); }
 .overview-error { margin-bottom: 1rem; }
 .stations { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); align-items: end; gap: clamp(.6rem, 1.6vw, 1.5rem); padding: 1.4rem clamp(1rem, 2.6vw, 2.2rem) 24px; }
 .station { display: grid; justify-items: center; gap: .9rem; min-width: 0; }
-.station-label { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .65rem; max-width: 100%; min-height: 62px; padding: .5rem .8rem .5rem .95rem; border: 0; border-radius: 17px; background: var(--surface); color: var(--ink); text-align: start; box-shadow: 0 6px 18px #7a4b0029; }
-.station-label::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 18px; height: 18px; translate: -50%; rotate: 45deg; border-radius: 3px; background: inherit; }
+.station-label { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .65rem; max-width: 100%; min-height: 62px; padding: .5rem .8rem .5rem .95rem; border: 0; border-radius: 17px; background: var(--surface); color: var(--ink); text-align: start; box-shadow: 0 6px 18px #7a4b0029; }
+.station-label::after { content: ''; position: absolute; z-index: -1; left: 50%; bottom: -8px; width: 18px; height: 18px; translate: -50%; rotate: 45deg; border-radius: 3px; background: inherit; }
 .station-label strong { font-family: var(--type-display); font-size: 2.2rem; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .station-label span { font-size: .93rem; font-weight: 650; line-height: 1.2; }
 .station-label svg { color: var(--muted); }
@@ -167,7 +167,7 @@ p { color: var(--muted); }
 .notification-badge { padding: .1rem .42rem; border-radius: 8px; background: var(--tomato); color: #fff; font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .language-picker { display: inline-flex; align-items: center; gap: .3rem; width: fit-content; padding-inline: .6rem .3rem; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--ink); }
 .language-picker svg { flex-shrink: 0; }
-.language-picker select { min-height: 41px; padding-inline: .15rem .3rem; border: 0; background: var(--surface); color: inherit; font-size: .92rem; font-weight: 600; }
+.language-picker select { min-height: 41px; padding-inline: .15rem .3rem; border: 0; border-radius: 11px; background: var(--surface); color: inherit; font-size: .92rem; font-weight: 600; }
 .login-language { margin-bottom: 1.3rem; }
 .content-body { max-width: 92rem; margin-inline: auto; padding: 0 clamp(1rem, 2.6vw, 2.2rem) 2.4rem; }
 .page-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin: .5rem 0 1.4rem; }
