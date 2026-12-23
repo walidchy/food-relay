@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link2, Plus } from 'lucide-react';
 import { ActionForm, Field, RelayDialog } from './RelayForms';
 import PartnerContact from './PartnerContact';
+import { Place } from './Street';
 import { useLocale } from './RelayLocale';
 import { relayRequest, roleNames } from './relay-data';
 
@@ -33,8 +34,8 @@ function PartnerRow({ partner, onChange }) {
   const { t } = useLocale();
   const { id, name, kind, contact_version: version } = partner;
   return <li className="team-row">
-    <div className="team-identity"><strong>{name}</strong></div>
-    <span className="status">{t(roleNames[kind])}</span>
+    <span className="team-place"><Place name={{ donor: 'stall', receiver: 'kitchen', coordinator: 'depot' }[kind]} /></span>
+    <div className="team-identity"><strong>{name}</strong><span className="status">{t(roleNames[kind])}</span></div>
     {kind !== 'coordinator' && <>
       <PartnerContact contact={partner} />
       <details className="dispatch-action team-row-action partner-edit">
@@ -57,13 +58,14 @@ function TeamRows({ view, team, onChange, onContactSaved }) {
   const { t, displayDate } = useLocale();
 
   if (view === 'organizations') {
-    return <ul className="team-list">{team.organizations.map((partner) => (
+    return <ul className="team-list is-cards">{team.organizations.map((partner) => (
       <PartnerRow key={partner.id} partner={partner} onChange={onContactSaved} />
     ))}</ul>;
   }
   if (view === 'members') {
     return <ul className="team-list">{team.members.map(({ id, name, email, organization, role, disabled }) => (
       <li key={id} className="team-row">
+        <span className="team-face" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(piece => piece[0]).join('')}</span>
         <div className="team-identity">
           <strong>{name}</strong><span>{email}</span><span>{organization} · {t(roleNames[role])}</span>
         </div>
